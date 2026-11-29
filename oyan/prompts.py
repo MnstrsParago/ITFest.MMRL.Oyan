@@ -49,7 +49,8 @@ change the results (data transformations, cleaning, model and parameter choices,
 Then build the questions from these decisions.
 
 Write exactly {n} defense questions about THIS work, with difficulty rising along Bloom's taxonomy:
-- Question 1, kind "core", bloom "understand": ONE short question about the main goal or main result of the work (one sentence, not a list of sub-questions).
+- Question 1, kind "core", bloom "understand": ONE short question about the main result of the work (one sentence, not a list of sub-questions).
+  It MUST quote a concrete result from the work (a metric value, the chosen model, a key number) and ask what it means.
 - Questions 2..{n_mid_end}, kind "method" or "what_if" (mix both), bloom "apply" or "analyze":
   * "method": WHY the student made a specific decision (a transformation, model, parameter, metric, cleaning or split step) instead of an alternative.
   * "what_if": what would change in the student's results or pipeline if a concrete condition changed (a step removed, a parameter changed, different data).
