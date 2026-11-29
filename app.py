@@ -49,7 +49,7 @@ def lvl(level):
     return f"{LEVEL_ICON[level]} {label(LEVELS, lang, level)}"
 
 
-def show_parts(refs, key):
+def show_parts(refs):
     """Transparency: let the student see exactly which parts a question/grade relies on."""
     if not refs:
         return
@@ -57,7 +57,7 @@ def show_parts(refs, key):
         st.code(session.excerpt(ss.parts, refs), language=None)
 
 
-def show_eval(e, key):
+def show_eval(e):
     """One grade: level, reason, exact quote from the answer, parts to reread."""
     st.markdown(f"**{t(lang, 'level_title')}:** {lvl(e['level'])}")
     if e["restates_code"]:
@@ -201,7 +201,7 @@ if "questions" in ss:
             quote(q['answer1'])
             st.markdown(f"**{t(lang, 'followup')}:** {q['eval1']['followup']}")
             quote(q['answer2'])
-            show_eval(final, f"done{q['id']}")
+            show_eval(final)
 
     if ss.qi < len(qs):
         q = qs[ss.qi]
@@ -210,7 +210,7 @@ if "questions" in ss:
                     + (f" · {t(lang, 'attempt', n=len(ss.attempts) + 1)}" if ss.get("attempts") else ""))
         st.subheader(q["question"])
         st.caption(t(lang, "based_on", refs=", ".join(q["refs"]) or "—"))
-        show_parts(q["refs"], f"q{q['id']}")
+        show_parts(q["refs"])
 
         # round 1: main answer -> grade + one follow-up
         if q["eval1"] is None:
@@ -226,7 +226,7 @@ if "questions" in ss:
                             st.rerun()
         else:
             quote(q['answer1'])
-            show_eval(q["eval1"], f"e1{q['id']}")
+            show_eval(q["eval1"])
             st.markdown(f"#### {t(lang, 'followup')}")
             st.markdown(f"**{q['eval1']['followup']}**")
 
@@ -247,7 +247,7 @@ if "questions" in ss:
                                 q["answer2"] = None
             else:
                 quote(q['answer2'])
-                show_eval(q["eval2"], f"e2{q['id']}")
+                show_eval(q["eval2"])
                 last = ss.qi == len(qs) - 1
                 if st.button(t(lang, "to_map") if last else t(lang, "next"), type="primary"):
                     ss.qi += 1
@@ -289,7 +289,7 @@ if "questions" in ss and ss.qi >= len(ss.questions):
         st.subheader(t(lang, "reread"))
         for r in m["reread"]:
             st.markdown(f"- **{r['ref']}**: {r['why']}")
-        show_parts([r["ref"] for r in m["reread"]], "reread")
+        show_parts([r["ref"] for r in m["reread"]])
 
         with st.expander(t(lang, "details")):
             for q in ss.questions:
