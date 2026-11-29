@@ -1,0 +1,7 @@
+# Secrets: API keys never go to git
+.streamlit/secrets.toml
+*.MMRL.*.txt
+# Python
+__pycache__/
+*.pyc
+.venv/

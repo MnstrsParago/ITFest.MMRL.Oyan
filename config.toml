@@ -1,0 +1,41 @@
+# Oyan settings. Model names live ONLY here, not in the code.
+# Keys are in .streamlit/secrets.toml (never committed).
+
+[app]
+# Longest work (in characters, after cleaning) we send to the model.
+# ~4 characters = 1 token, so 60000 chars is about 15k tokens.
+max_input_chars = 60000
+num_questions = 5
+# After a 429 (rate limit) we skip that provider+model+key for this many seconds.
+cooldown_seconds = 60
+# Interface languages. "kk" (Kazakh) will be added later.
+languages = ["ru", "en"]
+
+# Providers are tried top to bottom. Inside one provider: each model in order,
+# and for each model every key. On 429 or any error -> next one.
+
+[[providers]]
+name = "groq"
+enabled = true
+kind = "openai"            # OpenAI-compatible API
+base_url = "https://api.groq.com/openai/v1"
+models = ["openai/gpt-oss-120b"]
+
+[[providers]]
+name = "gemini"
+enabled = true
+kind = "gemini"
+models = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"]
+
+[[providers]]
+name = "deepseek"
+enabled = false            # 2026-11-29: keys valid, but balance is 0.00 USD
+kind = "openai"
+base_url = "https://api.deepseek.com"
+models = ["deepseek-flash"]
+
+[[providers]]
+name = "anthropic"
+enabled = false            # LAST RESORT ONLY. Few credits. Turn on by hand.
+kind = "anthropic"
+models = ["claude-haiku-5-5"]
