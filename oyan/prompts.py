@@ -29,7 +29,7 @@ QUESTIONS = """Below is the student's work. Parts are marked with headers like [
 </work>
 
 First, list in "decisions" (in {lang_name}) the 6-10 most important decisions the author made in this work
-(what was done + where, e.g. "predicts log(SalePrice) instead of SalePrice — Cell 20"). Prefer decisions that
+(only WHAT was done + WHERE, never WHY: the student sees this list; e.g. "predicts log(SalePrice) instead of SalePrice — Cell 20"). Prefer decisions that
 change the results (data transformations, cleaning, model and parameter choices, validation) over routine steps (imports, plots).
 Then build the questions from these decisions.
 

@@ -46,6 +46,17 @@ def strip_examples(text):
     return EXAMPLES_RE.sub("", text).strip()
 
 
+# The decisions list is shown to the student, so it must say WHAT and WHERE, never WHY:
+# "log(SalePrice) because of skewness — Cell 20" -> "log(SalePrice) — Cell 20".
+REASON_RE = re.compile(
+    r",?\s+(?:из-за|потому что|так как|поскольку|чтобы|для того|ради|because|due to|since|so that|in order to|"
+    r"себебі|себепті|үшін)\b.*?(?=\s+[—–-]\s+(?:Cell|Part)\b|$)", re.I)
+
+
+def strip_reason(text):
+    return REASON_RE.sub("", text).strip()
+
+
 def _system(lang):
     return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
 
@@ -115,7 +126,7 @@ def generate_questions(router, parts, work_text, lang, n=5):
         raise RehearsalError("The model did not return enough questions. Please try again.")
     # The decisions the model found in the work (what was done + where). Shown to the student
     # for transparency: what the questions are built from. Same list is kept in every question.
-    decisions = [strip_examples(d) for d in _strings(data.get("decisions"), limit=10)]
+    decisions = [strip_reason(strip_examples(d)) for d in _strings(data.get("decisions"), limit=10)]
     for q in questions:
         q["decisions"] = decisions
     return questions[:n]
