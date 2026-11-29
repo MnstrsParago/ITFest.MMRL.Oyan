@@ -176,6 +176,15 @@ SAFE_FOLLOWUP = {
 }
 
 
+# A word that mixes Cyrillic and Latin letters ("сипаттamadı") is model garbage, never real text:
+# code names like LotFrontage are fully Latin, Russian/Kazakh words fully Cyrillic.
+MIXED_RE = re.compile(r"(?=\w*[а-яёәғқңөұүһі])(?=\w*[a-z])\w+", re.I)
+
+
+def garbled(text):
+    return bool(MIXED_RE.search(text or ""))
+
+
 def safe_followup(q, lang):
     return SAFE_FOLLOWUP.get(q["kind"], SAFE_FOLLOWUP["method"])[lang].format(refs=", ".join(q["refs"]) or "—")
 
@@ -228,10 +237,10 @@ def evaluate(router, parts, q, answer, lang, round_no):
         "refs": _clean_refs(data.get("refs"), known) or q["refs"],
         "followup": str(data.get("followup", "")).strip() if round_no == 1 else "",
     }
-    if hint_fixed:
+    if hint_fixed or garbled(result["rationale"]):
         result["rationale"] = SAFE_RATIONALE[level][lang]
-        if round_no == 1:
-            result["followup"] = safe_followup(q, lang)
+    if round_no == 1 and (hint_fixed or garbled(result["followup"])):
+        result["followup"] = safe_followup(q, lang)
     if round_no == 1 and not result["followup"]:
         # we promised exactly one follow-up; a safe generic one if the model forgot
         result["followup"] = safe_followup(q, lang)
@@ -302,12 +311,12 @@ def gap_map(router, parts, questions, lang):
             weak_stems.setdefault(ref, (set(), q))[0].update(stems)
     for r in reread:
         stems, q = weak_stems.get(r["ref"], (set(), None))
-        if q and leaked([r["why"]], stems):
+        if q and (leaked([r["why"]], stems) or garbled(r["why"])):
             print(f"[Oyan guard] gap map: hint in reread note for {r['ref']} -> using the question", flush=True)
             r["why"] = q["question"]
     summary = str(data.get("summary", "")).strip()
     all_weak_stems = set().union(*[s for s, _ in weak_stems.values()]) if weak_stems else set()
-    if not summary or leaked([summary], all_weak_stems):
+    if not summary or leaked([summary], all_weak_stems) or garbled(summary):
         print("[Oyan guard] gap map: hint in summary -> local summary", flush=True)
         summary = local_summary(topics, lang)
     return {"topics": topics, "reread": reread, "summary": summary}
