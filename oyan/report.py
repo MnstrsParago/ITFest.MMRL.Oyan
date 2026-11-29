@@ -5,6 +5,7 @@ gap map. It never says "copied" / "cheated": the AI cannot judge authorship,
 so the report says the decision belongs to the teacher.
 The file is created in memory and downloaded only if the student wants.
 """
+import html
 from datetime import date
 
 from .i18n import BLOOM, KINDS, LEVELS, label
@@ -87,3 +88,51 @@ def build(attempts, lang, models_used):
                 f"**{x['reason']}:** {final['rationale']}" + (f" _({final['model']})_" if final.get("model") else ""), "", "---", "",
             ]
     return "\n".join(out)
+
+
+def build_html(attempts, lang, models_used):
+    """The same report as a simple web page: opens in any browser, easy to print to PDF.
+    Every text is escaped, so a student's answer like "<script>" is shown as text, never run."""
+    x = TXT.get(lang, TXT["en"])
+    e = html.escape
+    icon = {"understands": "🟢", "unsure": "🟡", "not_explained": "🔴"}
+    body = [f"<h1>{e(x['title'])}</h1>",
+            f"<p><b>{e(x['date'])}:</b> {date.today().isoformat()}<br><b>{e(x['models'])}:</b> "
+            f"{e(', '.join(sorted(models_used)) or '—')}</p>",
+            f"<p class='note'>{e(x['disclaimer'].replace('**', ''))}</p>", f"<p><i>{e(x['privacy'])}</i></p>"]
+    for n, att in enumerate(attempts, 1):
+        m = att.get("map") or {}
+        body += [f"<h2>{e(x['attempt'])} {n}</h2>", f"<h3>{e(x['map'])}</h3>", "<ul>"]
+        for lv in ("understands", "unsure", "not_explained"):
+            topics = [tp for tp in m.get("topics", []) if tp["level"] == lv]
+            names = "; ".join(f"{tp['topic']} ({', '.join(tp['refs'])})" for tp in topics) or "—"
+            body.append(f"<li>{icon[lv]} <b>{e(label(LEVELS, lang, lv))}:</b> {e(names)}</li>")
+        body.append("</ul>")
+        if m.get("reread"):
+            body += [f"<p><b>{e(x['reread'])}:</b></p><ul>"] + \
+                    [f"<li>{e(r['ref'])}: {e(r['why'])}</li>" for r in m["reread"]] + ["</ul>"]
+        body.append(f"<h3>{e(x['questions'])}</h3>")
+        for q in att["questions"]:
+            final = q["eval2"] or q["eval1"]
+            if not final:
+                continue
+            prev = f" ({x['before']}: {label(LEVELS, lang, q['prev_level'])})" if q.get("prev_level") else ""
+            body += [
+                "<div class='q'>",
+                f"<p><b>Q{q['id']}. {e(q['question'])}</b><br><small>{e(label(KINDS, lang, q['kind']))} · Bloom: "
+                f"{e(label(BLOOM, lang, q['bloom']))} · {e(x['based_on'])}: {e(', '.join(q['refs']) or '—')}</small></p>",
+                f"<p>{e(x['answer'])}:</p><blockquote>{e(q['answer1'] or '—')}</blockquote>",
+                f"<p>{e(x['followup'])}: {e(q['eval1']['followup'])}</p>",
+                f"<p>{e(x['answer2'])}:</p><blockquote>{e(q['answer2'] or '—')}</blockquote>",
+                f"<p>{icon[final['level']]} <b>{e(x['level'])}:</b> {e(label(LEVELS, lang, final['level']) + prev)}<br>"
+                f"<b>{e(x['reason'])}:</b> {e(final['rationale'])}"
+                + (f" <small>({e(final['model'])})</small>" if final.get("model") else "") + "</p>",
+                "</div>",
+            ]
+    style = ("body{font-family:system-ui,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;line-height:1.5;color:#111}"
+             ".note{border-left:4px solid #888;padding:8px 12px;background:#f4f4f4}"
+             "blockquote{white-space:pre-wrap;border-left:3px solid #bbb;margin:0 0 8px;padding:4px 12px;color:#333}"
+             ".q{border-top:1px solid #ddd;padding-top:8px}")
+    return (f"<!doctype html><html lang='{e(lang)}'><head><meta charset='utf-8'>"
+            f"<meta name='viewport' content='width=device-width, initial-scale=1'><title>{e(x['title'])}</title>"
+            f"<style>{style}</style></head><body>{''.join(body)}</body></html>")

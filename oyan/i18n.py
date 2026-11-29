@@ -85,6 +85,7 @@ T = {
         "teacher_report": "Report for the teacher",
         "teacher_help": "A file with your answers (quotes) and the gap map. Download it only if you want to share it.",
         "download": "Download report (.md)",
+        "download_html": "Download report (.html, to print)",
     },
     "ru": {
         "tagline": "Отрепетируй защиту своей работы до сдачи.",
@@ -164,6 +165,7 @@ T = {
         "teacher_report": "Отчёт для преподавателя",
         "teacher_help": "Файл с твоими ответами (цитатами) и картой пробелов. Скачай, только если сам(а) хочешь им поделиться.",
         "download": "Скачать отчёт (.md)",
+        "download_html": "Скачать отчёт (.html, для печати)",
     },
     "kk": {
         "tagline": "Жұмысыңды тапсырмас бұрын оны қорғауды жаттықтыр.",
@@ -244,6 +246,7 @@ T = {
         "teacher_report": "Оқытушыға арналған есеп",
         "teacher_help": "Жауаптарың (дәйексөздер) мен олқылықтар картасы бар файл. Өзің бөліскің келсе ғана жүктеп ал.",
         "download": "Есепті жүктеп алу (.md)",
+        "download_html": "Есепті жүктеп алу (.html, басып шығаруға)",
     },
 }
 

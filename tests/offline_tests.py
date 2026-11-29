@@ -178,4 +178,10 @@ for lang in ("ru", "en", "kk"):
           "**" in md and "> line two" in md and "списано" not in low and "cheated" not in low and "copied" not in low
           and "SECRET_RUBRIC" not in md)
 
+rq[0]["answer1"] = "<script>alert(1)</script>"
+page = report.build_html([{"questions": rq, "map": rmap}], "ru", {"groq / m"})
+check("HTML report: student text escaped, disclaimer present, no rubric",
+      "<script>alert" not in page and "&lt;script&gt;" in page and "Решение всегда за преподавателем" in page
+      and "SECRET_RUBRIC" not in page)
+
 print(f"\nAll {passed} offline checks passed.")

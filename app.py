@@ -334,8 +334,11 @@ if "questions" in ss and ss.qi >= len(ss.questions):
         # ---- report for the teacher (built locally, downloaded only if the student wants) ----
         st.subheader(t(lang, "teacher_report"))
         st.caption(t(lang, "teacher_help"))
-        st.download_button(t(lang, "download"), report.build(all_attempts, ss.qlang, ss.router.used),
-                           file_name="oyan_report.md", mime="text/markdown")
+        left, right = st.columns(2)
+        left.download_button(t(lang, "download_html"), report.build_html(all_attempts, ss.qlang, ss.router.used),
+                             file_name="oyan_report.html", mime="text/html")
+        right.download_button(t(lang, "download"), report.build(all_attempts, ss.qlang, ss.router.used),
+                              file_name="oyan_report.md", mime="text/markdown")
 
 # ---------- Sidebar status, drawn last so the numbers are up to date ----------
 with st.sidebar:
