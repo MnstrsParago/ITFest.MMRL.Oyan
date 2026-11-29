@@ -11,8 +11,8 @@ T = {
         "extra": "Extra words to remove (your name, group), comma-separated",
         "extra_help": "Used only to clean the text in this session. Not saved.",
         "prepare": "Prepare the work",
-        "privacy_note": "Your work is kept only in this browser session and is never saved. "
-                        "Personal data is removed before anything is sent to the AI.",
+        "privacy_note": "Your work is kept only in the memory of this session and is never saved to disk. "
+                        "Only the cleaned text goes to the AI model: personal data is removed before sending.",
         "removed_title": "Removed before sending to the AI",
         "removed_none": "No personal data found. Check the preview below.",
         "type": "Type", "value": "Removed text", "where": "Where",
@@ -40,7 +40,7 @@ T = {
         "decisions_help": "Key decisions in your work that the questions are built from (what was done and where). No answers here.",
         "plain": "Plain wording",
         "plain_help": "Shorter sentences and simpler words in questions and comments (e.g. if you study in a second language). Terms from your work stay.",
-        "probe": "Check models ({n} tiny requests)",
+        "probe": "Check models (requests: {n})",
         "probing": "Checking which models answer now…",
         "status_title": "AI providers",
         "status_blocked": "paused (limit/overload)",
@@ -92,8 +92,8 @@ T = {
         "extra": "Что ещё вырезать (имя, группа), через запятую",
         "extra_help": "Используется только для очистки текста в этой сессии. Не сохраняется.",
         "prepare": "Подготовить работу",
-        "privacy_note": "Работа хранится только в этой сессии браузера и никуда не сохраняется. "
-                        "Личные данные вырезаются до отправки в ИИ.",
+        "privacy_note": "Работа хранится только в памяти этой сессии и не сохраняется на диск. "
+                        "В модель ИИ уходит только очищенный текст: личные данные вырезаются до отправки.",
         "removed_title": "Вырезано перед отправкой в ИИ",
         "removed_none": "Личных данных не найдено. Проверь предпросмотр ниже.",
         "type": "Тип", "value": "Что вырезано", "where": "Где",
@@ -120,7 +120,7 @@ T = {
         "decisions_help": "Ключевые решения в работе, из которых построены вопросы (что сделано и где). Ответов здесь нет.",
         "plain": "Простые формулировки",
         "plain_help": "Короче предложения и проще слова в вопросах и комментариях (например, если учишься не на родном языке). Термины из твоей работы остаются.",
-        "probe": "Проверить модели ({n} коротких запроса)",
+        "probe": "Проверить модели (запросов: {n})",
         "probing": "Проверяю, какие модели сейчас отвечают…",
         "status_title": "Провайдеры ИИ",
         "status_blocked": "на паузе (лимит/перегрузка)",
@@ -169,8 +169,8 @@ T = {
         "extra": "Тағы не өшіру керек (аты-жөнің, тобың), үтір арқылы",
         "extra_help": "Тек осы сессияда мәтінді тазалау үшін қолданылады. Сақталмайды.",
         "prepare": "Жұмысты дайындау",
-        "privacy_note": "Жұмысың тек осы браузер сессиясында тұрады және ешқайда сақталмайды. "
-                        "Жеке деректер ЖИ-ге жібермес бұрын өшіріледі.",
+        "privacy_note": "Жұмысың тек осы сессияның жадында тұрады және дискіге сақталмайды. "
+                        "ЖИ моделіне тек тазартылған мәтін жіберіледі: жеке деректер жібермес бұрын өшіріледі.",
         "removed_title": "ЖИ-ге жібермес бұрын өшірілді",
         "removed_none": "Жеке деректер табылмады. Төмендегі алдын ала көріністі тексер.",
         "type": "Түрі", "value": "Өшірілген мәтін", "where": "Қай жерде",
@@ -197,7 +197,7 @@ T = {
         "decisions_help": "Сұрақтар құрылған жұмысыңдағы негізгі шешімдер (не істелді және қай жерде). Мұнда жауап жоқ.",
         "plain": "Қарапайым тұжырымдар",
         "plain_help": "Сұрақтар мен түсініктемелерде қысқа сөйлемдер мен қарапайым сөздер (мысалы, ана тіліңде оқымасаң). Жұмысыңдағы терминдер сақталады.",
-        "probe": "Модельдерді тексеру ({n} қысқа сұрау)",
+        "probe": "Модельдерді тексеру (сұраулар: {n})",
         "probing": "Қазір қай модельдер жауап беретінін тексеріп жатырмын…",
         "status_title": "ЖИ провайдерлері",
         "status_blocked": "үзілісте (лимит/жүктеме)",
