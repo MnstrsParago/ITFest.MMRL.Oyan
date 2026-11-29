@@ -163,7 +163,7 @@ anthropic = ["..."]
 ## Тесты
 
 ```powershell
-..\.venv\Scripts\python tests\offline_tests.py      # 26 проверок, без API и без ключей, ~1 с
+..\.venv\Scripts\python tests\offline_tests.py      # 30 проверок, без API и без ключей, ~1 с
 ..\.venv\Scripts\python tools\eval_grading.py STATE.json CASES.json   # проверка оценщика на реальном API
 ```
 

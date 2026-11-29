@@ -17,8 +17,8 @@ import re
 # dictionaries ("Name: SalePrice"), so their value must look like a full name (2-4 words).
 NAME_LABELS = r"student(?:\s+name)?|author|full\s+name|студент(?:ка)?|автор|фио|выполнил(?:а|и)?|оқушы|білім\s+алушы|аты-жөні|орындаған"
 WEAK_NAME_LABELS = r"name|имя"
-GROUP_LABELS = r"group|группа|топ"
-ID_LABELS = r"student\s+id|id|student\s+no\.?|номер\s+студента|студенческий(?:\s+билет)?|иин|iin|жсн"
+GROUP_LABELS = r"group|группа|топ|тобы"
+ID_LABELS = r"student\s+id|id|student\s+no\.?|номер\s+студента|студенческий(?:\s+билет)?|студенттік(?:\s+билет)?|иин|iin|жсн"
 
 # A label at the start of a line (may be inside markdown **bold** or a # comment),
 # then ":" and the value up to end of line.

@@ -84,6 +84,12 @@ out2 = clean2[0]["text"]
 check("'Name: SalePrice' (data dictionary) is NOT a person", out2.count("SalePrice") == 2)
 check("'Имя: <full name>' is removed everywhere", "Айгерим" not in out2 and "Нурлановна" not in out2)
 
+kk = "Аты-жөні: Әлия Серікқызы\nТобы: ВТ-2203\nСтуденттік билет: 230145678\nӘлия жұмысты жасады."
+clean3, _ = privacy.redact_parts([{"ref": "Part 1", "kind": "text", "text": kk}])
+out3 = clean3[0]["text"]
+check("Kazakh labels: name, group, student card removed",
+      all(x not in out3 for x in ["Әлия", "Серікқызы", "ВТ-2203", "230145678"]))
+
 # ---------- notebook loading ----------
 nb = {"cells": [
     {"cell_type": "markdown", "source": ["# Title\n", "text"]},
@@ -131,5 +137,20 @@ stems = session.hint_stems(q, ["Чтобы тест был честным."])
 check("rubric word the student never used is a hint", session.leaked(["Не назвал утечку данных."], stems) == ["утечк"])
 stems2 = session.hint_stems(q, ["Чтобы не было утечки данных."])
 check("the same word is fine once the student used it", session.leaked(["Назвал утечку данных."], stems2) == [])
+
+# ---------- teacher report ----------
+from oyan import report  # noqa: E402
+
+ev = {"level": "unsure", "restates_code": False, "quote": "", "rationale": "R", "refs": ["Cell 1"],
+      "followup": "F?", "model": "groq / m"}
+rq = [{"id": 1, "kind": "core", "bloom": "understand", "question": "Q?", "refs": ["Cell 1"], "focus": "f",
+       "answer1": "line one\nline two", "eval1": ev, "answer2": "a2", "eval2": ev}]
+rmap = {"topics": [{"q": 1, "topic": "T", "level": "unsure", "evidence": "", "refs": ["Cell 1"]}],
+        "reread": [{"ref": "Cell 1", "why": "W?"}], "summary": "S"}
+for lang in ("ru", "en", "kk"):
+    md = report.build([{"questions": rq, "map": rmap}], lang, {"groq / m"})
+    low = md.lower()
+    check(f"report ({lang}): teacher decides, no 'cheated' labels, multi-line answers quoted",
+          "**" in md and "> line two" in md and "списано" not in low and "cheated" not in low and "copied" not in low)
 
 print(f"\nAll {passed} offline checks passed.")
