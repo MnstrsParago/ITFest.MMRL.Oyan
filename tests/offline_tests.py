@@ -1,0 +1,120 @@
+"""Offline tests: no API calls, no keys needed. Plain asserts, no pytest.
+
+Run from the project folder:  python tests/offline_tests.py
+Checks the parts that must never break: provider switching, personal data removal,
+notebook parsing, refs/quotes validation and the hint guard.
+"""
+import json
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from oyan import llm, loader, privacy, providers, session  # noqa: E402
+
+CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
+passed = 0
+
+
+def check(name, cond):
+    global passed
+    assert cond, name
+    passed += 1
+    print("ok  ", name)
+
+
+# ---------- router: switching between keys, models, providers ----------
+class FakeHTTPError(Exception):
+    def __init__(self, code):
+        self.status_code = code
+        self.response = None
+
+
+script = []  # what each next API call does
+providers.call_openai_compatible = lambda base, key, model, s, u, t: script.pop(0)(f"groq/{key}")
+providers.call_gemini = lambda key, model, s, u, t: script.pop(0)(f"{model}/{key}")
+
+
+def fail(code):
+    def f(who):
+        raise FakeHTTPError(code)
+    return f
+
+
+def ok(who):
+    return json.dumps({"who": who})
+
+
+r = llm.LLMRouter(CONFIG, {"keys": {"groq": ["g0", "g1"], "gemini": ["m0", "m1"]}})
+script[:] = [fail(429), ok]
+check("429 on key0 -> key1 of the same model", r.ask_json("s", "u")["who"] == "groq/g1")
+script[:] = [fail(413), fail(503), ok]
+check("413 -> next; 503 skips the other key of that model", r.ask_json("s", "u")["who"] == "gemini-3.5-flash/m0")
+script[:] = [lambda who: "not json", ok]
+check("broken JSON -> exactly one retry", "who" in r.ask_json("s", "u"))
+script[:] = [lambda who: "not json", lambda who: "{oops"]
+try:
+    r.ask_json("s", "u")
+    check("broken JSON twice -> LLMError", False)
+except llm.LLMError:
+    check("broken JSON twice -> LLMError", True)
+for p, model, i, _ in r._targets():
+    r.blocked_until[(p["name"], model, i)] = time.time() + 999
+r.blocked_until[("gemini", "gemini-2.5-flash", 1)] = time.time() + 3
+script[:] = [ok]
+check("everything paused -> one try on the earliest", r.ask_json("s", "u")["who"] == "gemini-2.5-flash/m1")
+check("no unused fake calls left", not script)
+check("JSON inside ``` fences is parsed", llm.parse_json('```json\n{"a": 1}\n```') == {"a": 1})
+
+# ---------- personal data removal ----------
+text = ("**Student:** Иван Петров  \nGroup: CS-2201\nmail ivan.p@uni.kz, tel +7 701 123 45 67\n"
+        "Student ID: 220103045\nПетров wrote this.\nclass A:\n    name: str = 'x'\n    id: int = 0\nCOVID-19")
+clean, removed = privacy.redact_parts([{"ref": "Part 1", "kind": "text", "text": text}])
+out = clean[0]["text"]
+check("name, group, e-mail, phone, ID removed",
+      all(x not in out for x in ["Иван", "Петров", "CS-2201", "ivan.p@uni.kz", "701 123", "220103045"]))
+check("code like `name: str` / `id: int = 0` is kept", "name: str = 'x'" in out and "id: int = 0" in out)
+check("COVID-19 is not a group code", "COVID-19" in out)
+check("student sees what was removed", {r["type"] for r in removed} >= {"name", "group", "email", "phone", "id"})
+
+# ---------- notebook loading ----------
+nb = {"cells": [
+    {"cell_type": "markdown", "source": ["# Title\n", "text"]},
+    {"cell_type": "code", "source": "x = 1", "outputs": [{"data": {"image/png": "A" * 100000}}]},
+    {"cell_type": "raw", "source": "raw"},
+    {"cell_type": "code", "source": ""},
+    {"cell_type": "code", "source": "print(x)"},
+]}
+parts = loader.load_work("lab.ipynb", json.dumps(nb).encode(), None)
+check("outputs dropped, raw skipped", "AAAA" not in loader.render(parts) and "raw" not in loader.render(parts))
+check("cell numbers match the notebook (empty cell keeps its number)", [p["ref"] for p in parts] == ["Cell 1", "Cell 2", "Cell 4"])
+try:
+    loader.check_length("x" * 100, 50)
+    check("too long -> clear error", False)
+except loader.LoadError as e:
+    check("too long -> clear error", "too long" in str(e))
+short, n_cut = loader.compact([{"ref": f"Cell {i}", "kind": "code", "text": "y" * 3000} for i in range(1, 11)], 5000)
+check("shortened version fits and keeps every cell header", len(short) <= 5000 and short.count("[Cell ") == 10 and n_cut == 10)
+
+# ---------- validation of model output ----------
+known = {"Cell 1", "Cell 12"}
+check("refs: normalised, unknown dropped", session._clean_refs(["cell 12 | code", "Cell 99", "Cell 12"], known) == ["Cell 12"])
+check("refs: single string is not split into letters", session._clean_refs("Cell 12", known) == ["Cell 12"])
+check("quote must really be in the answer", session.quote_in_answer("тест  был", "Чтобы тест был честным")
+      and not session.quote_in_answer("утечка данных", "Чтобы тест был честным"))
+check("'(e.g. ...)' hint brackets removed", session.strip_examples("Как изменится точность (например, R², RMSE)?") == "Как изменится точность?")
+check("decision list keeps what/where, drops why",
+      session.strip_reason("log(SalePrice) из-за асимметрии — Cell 20") == "log(SalePrice) — Cell 20")
+check("mixed-script garbage detected", session.garbled("сипаттamadı") and not session.garbled("LotFrontage медианасы"))
+
+# ---------- hint guard ----------
+q = {"question": "Ваш конвейер обучен только на обучающих данных. Какую проблему предотвращает такой подход?",
+     "look_for": ["Определяет проблему утечки данных."]}
+stems = session.hint_stems(q, ["Чтобы тест был честным."])
+check("rubric word the student never used is a hint", session.leaked(["Не назвал утечку данных."], stems) == ["утечк"])
+stems2 = session.hint_stems(q, ["Чтобы не было утечки данных."])
+check("the same word is fine once the student used it", session.leaked(["Назвал утечку данных."], stems2) == [])
+
+print(f"\nAll {passed} offline checks passed.")

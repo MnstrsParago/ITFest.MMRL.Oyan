@@ -72,10 +72,18 @@ class LLMRouter:
         purpose is only for the console log, e.g. "questions".
         """
         errors = []
-        for p, model, i, key in self._targets():
+        paused = lambda t: self.blocked_until.get((t[0]["name"], t[1], t[2]), 0) > time.time()
+        targets = list(self._targets())
+        forced = all(paused(t) for t in targets)
+        if forced:
+            # Everything is paused (recent limits/overload). Instead of failing without even
+            # trying, give one chance to the target whose pause ends first.
+            targets = sorted(targets, key=lambda t: self.blocked_until.get((t[0]["name"], t[1], t[2]), 0))[:1]
+        for target in targets:
+            p, model, i, key = target
             tag = (p["name"], model, i)
-            if self.blocked_until.get(tag, 0) > time.time():
-                continue  # this key+model hit a rate limit recently
+            if not forced and paused(target):
+                continue  # paused recently (also by an error earlier in this same loop)
             try:
                 raw = self._call_waiting(p, model, i, key, system, user, purpose)
                 data = parse_json(raw)
