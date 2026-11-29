@@ -21,7 +21,7 @@ KINDS = [("core", "understand"), ("method", "apply"), ("what_if", "analyze"), ("
 
 # A small synthetic notebook with personal data in it.
 NOTEBOOK = json.dumps({"cells": [
-    {"cell_type": "markdown", "source": "# Lab 1\n**Student:** Иван Петров\n**Group:** BDA-2406"},
+    {"cell_type": "markdown", "source": "# Lab 1\n**Student:** Иван Петров\n**Group:** CS-2101"},
     *[{"cell_type": "code", "source": f"# step {i}\nx{i} = {i} * 2\n" + "y = x\n" * 50,
        "outputs": [{"data": {"image/png": "A" * 5000}}]} for i in range(2, 21)],
 ]}).encode()
@@ -102,7 +102,7 @@ at.file_uploader[0].upload("lab.ipynb", NOTEBOOK).run()
 button(at, "Подготовить").click().run()
 no_errors(at)
 check("upload: name and group removed before anything else",
-      {(r["type"], r["value"]) for r in at.session_state["removed"]} >= {("name", "Иван Петров"), ("group", "BDA-2406")})
+      {(r["type"], r["value"]) for r in at.session_state["removed"]} >= {("name", "Иван Петров"), ("group", "CS-2101")})
 check("upload: outputs dropped", "AAAA" not in at.session_state["work_text"])
 time.sleep(1.5)  # the student reads the table while questions are made in the background
 t0 = time.time()
@@ -180,8 +180,8 @@ no_errors(at6)
 check("example: rehearsal started with one click (first question shown)",
       "questions" in at6.session_state and at6.session_state["qi"] == 0 and router6.requests == 1
       and any(s.value == "Q1?" for s in at6.subheader))
-check("example: no personal data in the demo work",
-      all(w not in at6.session_state["work_text"] for w in ["Абданур", "Аязбек", "BDA-2406", "240887"]))
+check("example: no personal data in the demo work (the filter finds no name, group, e-mail or ID)",
+      at6.session_state["removed"] == [])
 
 # ---------- 3b. "I don't know" is one click ----------
 router5 = FakeRouter()

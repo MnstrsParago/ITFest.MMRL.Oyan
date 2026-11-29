@@ -3,7 +3,7 @@
 What is removed:
 - e-mails, phone numbers (+7 ...), 12-digit IIN numbers;
 - values after labels like "Student:", "Группа:", "ID:" (in RU / EN / KZ);
-- group codes like BDA-2406;
+- group codes like CS-2101;
 - every other occurrence of a name found after a "Student:/Author:" label;
 - any extra words the student typed in (e.g. their surname).
 
@@ -42,7 +42,7 @@ PATTERN_RULES = [
     ("email", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[EMAIL]"),
     ("phone", re.compile(r"(?:\+7|8)[\s(-]*7\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}"), "[PHONE]"),
     ("id", re.compile(r"\b\d{12}\b"), "[ID]"),  # Kazakh IIN
-    # Group codes: 2-5 capital letters, dash, 3-4 digits (BDA-2406, ИС-2301).
+    # Group codes: 2-5 capital letters, dash, 3-4 digits (CS-2101, ИС-2301).
     ("group", re.compile(r"\b[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]{2,5}-\d{3,4}\b"), "[GROUP]"),
     # Surname with two initials, both orders: "Иванов И.И.", "И. И. Иванов", "Smith J.R.".
     ("name", re.compile(r"\b[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+\s+[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\."), "[NAME]"),
@@ -74,11 +74,11 @@ def _looks_valid(kind, value):
         return False  # looks like code, e.g. `id: int = 0`
     if kind == "id":
         return bool(re.search(r"\d{4,}", value))  # student IDs are long numbers
-    return any(ch.isdigit() for ch in value)  # group, e.g. BDA-2406
+    return any(ch.isdigit() for ch in value)  # group, e.g. CS-2101
 
 
 def _find_names(texts):
-    """Collect name words that appear after a name label, e.g. 'Абданур', 'Аязбек'."""
+    """Collect name words that appear after a name label, e.g. 'Иван', 'Петров'."""
     names = set()
     for t in texts:
         for kind, rx, _ in LABEL_RULES[:2]:  # strong and weak name labels
