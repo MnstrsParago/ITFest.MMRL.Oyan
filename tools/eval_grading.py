@@ -5,6 +5,7 @@ Usage (from the project folder):
 
 STATE.json: {"parts": [...], "questions": [...]} saved after question generation.
 CASES.json: [{"q": 1, "answer": "...", "expected": "understands", "restates": false}, ...]
+  Add "answer2" to a case to also answer the real follow-up; then "expected" is the final level.
   "expected" may also be a list of acceptable levels, e.g. ["unsure", "not_explained"].
 
 Prints agreement with the expected level and whether code-retelling was detected.
@@ -37,6 +38,13 @@ def main():
     for c in cases:
         q = dict(questions[c["q"] - 1])
         e = session.evaluate(router, parts, q, c["answer"], lang, 1)
+        if "answer2" in c:
+            # Two-round case: answer the real follow-up, "expected" is the FINAL level.
+            time.sleep(6)
+            q.update(answer1=c["answer"], eval1=e, answer2=c["answer2"])
+            print(f"     round 1: {e['level']}; follow-up: {e['followup']}")
+            e = session.evaluate(router, parts, q, c["answer2"], lang, 2)
+            e["followup"] = "(final)"
         expected = c["expected"] if isinstance(c["expected"], list) else [c["expected"]]
         hit = e["level"] in expected
         close = hit or min(abs(ORDER[e["level"]] - ORDER[x]) for x in expected) == 1
