@@ -6,9 +6,10 @@
 # ~4 characters = 1 token, so 60000 chars is about 15k tokens.
 max_input_chars = 60000
 num_questions = 5
-# If no model accepts the whole work, the student is OFFERED (never silently) to make the
-# questions from a shortened version of this size. 22000 chars fits Groq's 8000 tokens/minute.
-compact_chars = 22000
+# Questions are always made from a SQUEEZED version (loader.squeeze: no glossary, no print/plot/
+# comment lines). If no model accepts even that, the student is OFFERED (never silently) a version
+# cut further to this many characters.
+compact_chars = 15000
 # After a 429 (rate limit) we skip that provider+model+key for this many seconds.
 cooldown_seconds = 60
 # After a 5xx / timeout (model overloaded) we skip that model for this long.

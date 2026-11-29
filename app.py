@@ -145,8 +145,11 @@ if "questions" not in ss:
             loader.check_length(text, CONFIG["app"]["max_input_chars"])
             # Keep only the CLEAN version; the original is not stored.
             ss.parts, ss.removed, ss.work_text = clean, removed, text
+            # Questions are made from a SQUEEZED version (no glossary, no print/plot/comment lines),
+            # so it fits Groq's 8000 tokens/minute. Grading later uses the full cells.
+            ss.q_text, ss.squeeze = loader.squeeze(clean)
             ss.gen_failed = False
-            ss.prefetch = start_prefetch(ss.router, clean, text, lang, plain)
+            ss.prefetch = start_prefetch(ss.router, clean, ss.q_text, lang, plain)
         except loader.LoadError as e:
             st.error(str(e))
 
@@ -168,7 +171,15 @@ if "work_text" in ss:
     with st.expander(t(lang, "rubric_title")):
         st.markdown(t(lang, "rubric"))
 
+    if "squeeze" not in ss:  # e.g. state prepared by a test
+        ss.q_text, ss.squeeze = loader.squeeze(ss.parts)
+
     if "questions" not in ss:
+        sq = ss.squeeze
+        st.caption(t(lang, "squeeze_note", short=sq["chars"], full=sq["full_chars"],
+                     code_before=sq["code_before"], code_after=sq["code_after"], gloss=sq["glossary_chars"]))
+        with st.expander(t(lang, "squeeze_preview")):
+            st.code(ss.q_text, language=None)
         if st.button(t(lang, "start"), type="primary"):
             box = ss.get("prefetch")
             ss.prefetch = None  # use the background result once; a retry makes a fresh request
@@ -176,7 +187,7 @@ if "work_text" in ss:
                 qs = run_llm(t(lang, "making_questions"), wait_prefetch, box)
             else:  # no prefetch, or the language was changed after preparing
                 qs = run_llm(t(lang, "making_questions"), session.generate_questions,
-                             ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS, plain)
+                             ss.router, ss.parts, ss.q_text, lang, N_QUESTIONS, plain)
             if qs:
                 ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, False
                 st.rerun()
@@ -186,8 +197,9 @@ if "work_text" in ss:
         # Fallback, never silent: the student sees what is shortened and decides.
         # Only question generation uses the short version; grading still sees full cells.
         if ss.get("gen_failed"):
-            short, n_cut = loader.compact(ss.parts, CONFIG["app"].get("compact_chars", 22000))
-            st.warning(t(lang, "compact_offer", n_cut=n_cut, full=len(ss.work_text), short=len(short)))
+            # cut the already squeezed version further (the squeezed one did not get through)
+            short, n_cut = loader.compact(ss.squeeze["parts"], CONFIG["app"].get("compact_chars", 15000))
+            st.warning(t(lang, "compact_offer", n_cut=n_cut, full=ss.squeeze["chars"], short=len(short)))
             with st.expander(t(lang, "compact_preview")):
                 st.code(short, language=None)
             if st.button(t(lang, "compact_btn")):

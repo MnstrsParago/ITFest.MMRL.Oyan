@@ -9,6 +9,7 @@ Questions later point to these refs, so the student knows what to reread.
   small blocks are merged, each block becomes "Part N".
 """
 import json
+import re
 
 SUPPORTED = ["py", "ipynb", "md", "txt"]
 MIN_PART_CHARS = 400  # merge tiny paragraphs so we don't get 200 parts
@@ -82,6 +83,58 @@ def load_work(filename: str | None, data: bytes | None, pasted: str | None):
 def render(parts) -> str:
     """Parts -> one text for the model, with [Cell N | kind] headers."""
     return "\n\n".join(f"[{p['ref']} | {p['kind']}]\n{p['text']}" for p in parts)
+
+
+# ---------- squeezed version for question generation ----------
+# Groq's free tier takes at most 8000 tokens per minute; the full AML Lab 1 is ~10,900.
+# Questions are about the author's DECISIONS, so we drop what carries no decision:
+# glossary definitions in markdown, and print / plot / comment / decoration lines in code.
+# Every cell keeps its number, so refs like "Cell 17" stay valid. Grading still uses the full cells.
+GLOSSARY_RE = re.compile(
+    r"\*\*(?:Glossary|Глоссарий|Терминдер|Терминдер сөздігі)\s*:?\*\*\s*:?\s*\n"
+    r"(?:[ \t]*[-*] .*(?:\n(?![ \t]*\n|#)[ \t]+.*)*\n?)+", re.I)
+PLOT_RE = re.compile(r"^\s*(?:plt\.|sns\.|ax\.|axes\[|fig\b|fig,|fig\.|display\(|.*\.plot\(|.*\.set_(?:title|xlabel|ylabel|xticks|yticks)\()")
+PRINT_RE = re.compile(r"^\s*print\(")
+STRING_LIST_RE = re.compile(r"\[\s*((?:[\"'][^\"'\n]*[\"']\s*,\s*){3,}[\"'][^\"'\n]*[\"']\s*,?)\s*\]", re.S)
+
+
+def squeeze_code(code: str) -> str:
+    out, depth = [], 0
+    for line in code.splitlines():
+        if depth > 0:  # still inside a multi-line print(...) / plot(...) call
+            depth += line.count("(") - line.count(")")
+            continue
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue  # blank lines, comments, "# =====" decorations
+        if PRINT_RE.match(line) or PLOT_RE.match(line):
+            depth = line.count("(") - line.count(")")
+            continue
+        out.append(re.sub(r"\s+#\s.*$", "", line.rstrip()))  # inline comment after code
+
+    def short_list(m):  # ["PoolQC", "Alley", ... 15 names] -> first 3 + how many more
+        items = re.findall(r"[\"'][^\"'\n]*[\"']", m.group(1))
+        return "[" + ", ".join(items[:3]) + f", ...+{len(items) - 3}]"
+    return STRING_LIST_RE.sub(short_list, "\n".join(out))
+
+
+def squeeze(parts):
+    """Returns (text, info). info = what was dropped, to show the student."""
+    out, glossary_chars, code_before, code_after = [], 0, 0, 0
+    for p in parts:
+        t = p["text"]
+        if p["kind"] == "markdown":
+            new = GLOSSARY_RE.sub("", t)
+            glossary_chars += len(t) - len(new)
+        elif p["kind"] == "code":
+            new = squeeze_code(t)
+            code_before, code_after = code_before + len(t), code_after + len(new)
+        else:
+            new = t
+        out.append({**p, "text": new.strip() or "[...]"})
+    text = render(out)
+    return text, {"chars": len(text), "full_chars": len(render(parts)), "glossary_chars": glossary_chars,
+                  "code_before": code_before, "code_after": code_after, "parts": out}
 
 
 def compact(parts, target_chars: int):

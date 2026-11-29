@@ -122,6 +122,20 @@ for bad in [("work.pdf", b"%PDF"), (None, None)]:
         check(f"clear error for {bad[0] or 'empty input'}", False)
     except loader.LoadError:
         check(f"clear error for {bad[0] or 'empty input'}", True)
+sq_parts = [
+    {"ref": "Cell 1", "kind": "markdown", "text": "## Cleaning\nWe fill NaN by area.\n\n**Glossary:**\n- **NaN:** a missing value\n- **Median:** middle value\n\n### Next"},
+    {"ref": "Cell 2", "kind": "code", "text": "# ===== SECTION =====\n# fill by area\ndf['a'] = df.groupby('n')['a'].transform('median')  # better than global\n"
+                                              "print(f'rows: {len(df)}',\n      'done')\nplt.figure(figsize=(8, 4))\nax.set_title('x')\ncols = ['a', 'b', 'c', 'd', 'e']\n"},
+    {"ref": "Cell 3", "kind": "code", "text": "print('only output')"},
+]
+sq_text, sq_info = loader.squeeze(sq_parts)
+check("squeeze: glossary out, the rest of markdown kept", "a missing value" not in sq_text and "We fill NaN by area." in sq_text and "### Next" in sq_text)
+check("squeeze: print / plot / comment lines out, decision code kept",
+      "print(" not in sq_text and "plt." not in sq_text and "SECTION" not in sq_text and "better than global" not in sq_text
+      and "groupby('n')" in sq_text)
+check("squeeze: long string lists shortened", "['a', 'b', 'c', ...+2]" in sq_text)
+check("squeeze: every cell keeps its number (an emptied cell shows [...])",
+      sq_text.count("[Cell ") == 3 and "[Cell 3 | code]\n[...]" in sq_text)
 try:
     loader.check_length("x" * 100, 50)
     check("too long -> clear error", False)

@@ -29,10 +29,14 @@ T = {
                   "- 🔴 **Not explained**: no answer, wrong, or you only retell what the code does without saying why.\n\n"
                   "Each level comes with a reason, an exact quote from your answer and the parts of your work it is based on. "
                   "No scores: the AI can be wrong, so read the reason.",
-        "compact_offer": "No available AI model accepted your whole work right now ({full:,} characters). "
+        "compact_offer": "No available AI model accepted even the squeezed version right now ({full:,} characters). "
                          "You can get questions from a shortened version ({short:,} characters): every part keeps its "
                          "number and its beginning, {n_cut} long parts are cut and marked [...]. "
                          "Your answers will still be checked against the full parts. Or wait a minute and press Start again.",
+        "squeeze_note": "For the questions the AI gets a squeezed version of your work ({short:,} of {full:,} characters): "
+                        "all cells and their numbers stay; glossary definitions ({gloss:,} chars) and print / plot / comment lines "
+                        "in code ({code_before:,} -> {code_after:,} chars) are left out. Your answers are checked against the full cells.",
+        "squeeze_preview": "Show what the AI gets for the questions",
         "compact_preview": "Show the shortened version",
         "compact_btn": "Make questions from the shortened version",
         "compact_used": "Questions were made from a shortened version of the work (your choice). Grading uses the full parts.",
@@ -112,10 +116,14 @@ T = {
                   "- 🔴 **Не объяснил(а)**: нет ответа, ошибка или только пересказ того, что делает код, без «зачем».\n\n"
                   "У каждого уровня есть обоснование, дословная цитата из твоего ответа и части работы, на которые он опирается. "
                   "Баллов нет: ИИ может ошибаться, поэтому читай обоснование.",
-        "compact_offer": "Сейчас ни одна доступная модель ИИ не приняла работу целиком ({full:,} символов). "
+        "compact_offer": "Сейчас ни одна доступная модель ИИ не приняла даже сжатую версию ({full:,} символов). "
                          "Можно получить вопросы по сокращённой версии ({short:,} символов): у каждой части остаются номер "
                          "и начало, {n_cut} длинных частей обрезаны и помечены [...]. "
                          "Ответы всё равно будут проверяться по полным частям. Или подожди минуту и нажми «Начать» ещё раз.",
+        "squeeze_note": "Для вопросов ИИ получает сжатую версию работы ({short:,} из {full:,} символов): "
+                        "все ячейки и их номера на месте; убраны определения из глоссария ({gloss:,} симв.) и строки print / графиков / "
+                        "комментариев в коде ({code_before:,} → {code_after:,} симв.). Ответы проверяются по полным ячейкам.",
+        "squeeze_preview": "Показать, что ИИ получает для вопросов",
         "compact_preview": "Показать сокращённую версию",
         "compact_btn": "Сделать вопросы по сокращённой версии",
         "compact_used": "Вопросы сделаны по сокращённой версии работы (твой выбор). Оценка использует полные части.",
@@ -192,10 +200,15 @@ T = {
                   "- 🔴 **Түсіндірмедім**: жауап жоқ, қате немесе код не істейтінін «не үшін» екенін айтпай қайталау ғана.\n\n"
                   "Әр деңгейдің негіздемесі, жауабыңнан дәл дәйексөз және жұмысыңның тиісті бөліктері бар. "
                   "Балл жоқ: ЖИ қателесуі мүмкін, сондықтан негіздемені оқы.",
-        "compact_offer": "Қазір қолжетімді ЖИ модельдерінің ешқайсысы жұмысыңды толық қабылдамады ({full:,} таңба). "
+        "compact_offer": "Қазір қолжетімді ЖИ модельдерінің ешқайсысы қысқартылған нұсқаны да қабылдамады ({full:,} таңба). "
                          "Қысқартылған нұсқа ({short:,} таңба) бойынша сұрақ алуға болады: әр бөліктің нөмірі мен басы "
                          "сақталады, {n_cut} ұзын бөлік қысқартылып, [...] белгісімен көрсетілген. "
                          "Жауаптарың бәрібір толық бөліктер бойынша тексеріледі. Немесе бір минут күтіп, «Бастау» батырмасын қайта бас.",
+        "squeeze_note": "Сұрақтар үшін ЖИ жұмысыңның қысқартылған нұсқасын алады ({full:,} таңбадан {short:,}): "
+                        "барлық ұяшықтар мен олардың нөмірлері сақталады; глоссарий анықтамалары ({gloss:,} таңба) және кодтағы "
+                        "print / графиктер / түсініктеме жолдары ({code_before:,} → {code_after:,} таңба) алынып тасталады. "
+                        "Жауаптарың толық ұяшықтар бойынша тексеріледі.",
+        "squeeze_preview": "ЖИ сұрақтар үшін не алатынын көрсету",
         "compact_preview": "Қысқартылған нұсқаны көрсету",
         "compact_btn": "Қысқартылған нұсқа бойынша сұрақ жасау",
         "compact_used": "Сұрақтар жұмыстың қысқартылған нұсқасы бойынша жасалды (сенің таңдауың). Бағалау толық бөліктерді қолданады.",
