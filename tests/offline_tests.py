@@ -90,6 +90,15 @@ out3 = clean3[0]["text"]
 check("Kazakh labels: name, group, student card removed",
       all(x not in out3 for x in ["Әлия", "Серікқызы", "ВТ-2203", "230145678"]))
 
+title = ("Выполнил: студент группы ИС-2101 Иван Сидоров\nПроверил: доцент Петрова А.С.\n"
+         "Как писал Сидоров, модель Lasso лучше.\nTeacher: J.R. Smith\nTable A. Results, Figure 2. Pipeline, Section B.C. notes")
+clean4, _ = privacy.redact_parts([{"ref": "Part 1", "kind": "text", "text": title}])
+out4 = clean4[0]["text"]
+check("title page: student and teacher names removed (with and without initials)",
+      all(x not in out4 for x in ["Иван", "Сидоров", "Петрова", "Smith", "ИС-2101"]))
+check("title page: normal words kept (Lasso, Table A., Pipeline)",
+      all(x in out4 for x in ["Lasso", "Table A.", "Pipeline", "доцент"]))
+
 # ---------- notebook loading ----------
 nb = {"cells": [
     {"cell_type": "markdown", "source": ["# Title\n", "text"]},

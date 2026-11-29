@@ -15,7 +15,11 @@ import re
 # label words -> placeholder. Matching is case-insensitive.
 # Strong labels surely introduce a person. Weak ones ("Name:", "Имя:") also appear in data
 # dictionaries ("Name: SalePrice"), so their value must look like a full name (2-4 words).
-NAME_LABELS = r"student(?:\s+name)?|author|full\s+name|студент(?:ка)?|автор|фио|выполнил(?:а|и)?|оқушы|білім\s+алушы|аты-жөні|орындаған"
+NAME_LABELS = (r"student(?:\s+name)?|author|full\s+name|студент(?:ка)?|автор|фио|выполнил(?:а|и)?|оқушы|білім\s+алушы|"
+               r"аты-жөні|орындаған|"
+               # the teacher's name is personal data too
+               r"проверил(?:а)?|преподаватель|(?:научный\s+)?руководитель|teacher|instructor|supervisor|lecturer|"
+               r"оқытушы|тексерген")
 WEAK_NAME_LABELS = r"name|имя"
 GROUP_LABELS = r"group|группа|топ|тобы"
 ID_LABELS = r"student\s+id|id|student\s+no\.?|номер\s+студента|студенческий(?:\s+билет)?|студенттік(?:\s+билет)?|иин|iin|жсн"
@@ -40,6 +44,9 @@ PATTERN_RULES = [
     ("id", re.compile(r"\b\d{12}\b"), "[ID]"),  # Kazakh IIN
     # Group codes: 2-5 capital letters, dash, 3-4 digits (BDA-2406, ИС-2301).
     ("group", re.compile(r"\b[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]{2,5}-\d{3,4}\b"), "[GROUP]"),
+    # Surname with two initials, both orders: "Иванов И.И.", "И. И. Иванов", "Smith J.R.".
+    ("name", re.compile(r"\b[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+\s+[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\."), "[NAME]"),
+    ("name", re.compile(r"(?<!\w)[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]\.\s?[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+"), "[NAME]"),
 ]
 
 WORD_RE = re.compile(r"[^\W\d_]{3,}")  # words of 3+ letters (any alphabet)
@@ -52,6 +59,8 @@ NAME_VALUE_RE = re.compile(r"^[^\W\d_][^\W\d_.'-]*\.?(?:[ 	]+[^\W\d_][^\W\d_.'-]
 # A word that can be part of a person's name: Capital + lowercase letters ("Иван", "Petrov").
 # Code names like "SalePrice" or "LotFrontage" don't match, so they are never replaced everywhere.
 NAME_WORD_RE = re.compile(r"^[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{2,}$")
+# 2-3 such words in a row inside a longer label value ("студент группы ИС-2101 Иван Иванов").
+NAME_RUN_RE = re.compile(r"[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{2,}(?:\s+[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{2,}){1,2}")
 
 
 def _looks_valid(kind, value):
@@ -78,6 +87,11 @@ def _find_names(texts):
                     # only the name itself (not what follows a comma), only name-like words
                     words = WORD_RE.findall(re.split(r"[,;]", m.group("value"))[0])
                     names.update(w for w in words if NAME_WORD_RE.match(w))
+                elif kind == "name":
+                    # "Выполнил: студент группы ИС-2101 Иван Иванов": the value is not a clean name,
+                    # but a strong label is followed by one. Take 2-3 capitalised words in a row.
+                    for run in NAME_RUN_RE.findall(m.group("value")):
+                        names.update(run.split())
     return names
 
 
