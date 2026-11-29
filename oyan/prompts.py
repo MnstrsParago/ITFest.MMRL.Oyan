@@ -122,3 +122,25 @@ Build:
 
 JSON shape:
 {{"topics": [{{"q": 1, "topic": "...", "evidence": "..."}}], "reread": [{{"ref": "Cell 12", "why": "..."}}], "summary": "..."}}"""
+
+
+# Second attempt: one NEW question per weak topic (uses only the related parts, not the whole work).
+RETRY = """The student rehearsed a defense and was weak on some topics. Write ONE new question for each weak topic below,
+so they can practice again after rereading.
+
+Parts of the work these topics are about:
+<parts>
+{excerpt}
+</parts>
+
+Weak topics (what was asked before and how it went):
+{weak}
+
+Rules for each new question:
+- Same decision / topic as before, but a DIFFERENT angle or wording (do not repeat the old question).
+- About the meaning of the decision, never about syntax. No answer and no hint of the answer (rule 7).
+- Answerable in 3-5 sentences by the author. Keep the same "kind" as the old question.
+- "topic_id": the number of the weak topic it replaces. "refs", "focus" (in {lang_name}) and hidden "look_for" as before.
+
+JSON shape:
+{{"questions": [{{"topic_id": 2, "kind": "method", "bloom": "apply", "question": "...", "refs": ["Cell 17"], "focus": "...", "look_for": ["...", "..."]}}]}}"""

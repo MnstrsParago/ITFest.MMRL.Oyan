@@ -11,9 +11,12 @@ cooldown_seconds = 60
 # After a 5xx / timeout (model overloaded) we skip that model for this long.
 overload_cooldown_seconds = 600
 # On 429, if the provider says "retry after N s" and N is at most this, wait and retry the same key.
-max_wait_on_429_seconds = 15
-# Interface languages. "kk" (Kazakh) will be added later.
-languages = ["ru", "en"]
+max_wait_on_429_seconds = 30
+# Request timeouts: grading prompts are small and must be quick; the full-work prompt may take long.
+timeout_small_seconds = 30
+timeout_big_seconds = 120
+# Interface and question languages (first one is the default).
+languages = ["ru", "en", "kk"]
 
 # Providers are tried top to bottom. Inside one provider: each model in order,
 # and for each model every key. On 429 or any error -> next one.

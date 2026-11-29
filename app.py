@@ -11,7 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from oyan import loader, privacy, session
+from oyan import loader, privacy, report, session
 from oyan.i18n import BLOOM, KINDS, LANG_NAMES, LEVEL_ICON, LEVELS, label, t
 from oyan.llm import LLMError, LLMRouter
 
@@ -73,6 +73,8 @@ def run_llm(spinner_text, fn, *args):
 st.title("Oyan")
 st.write(t(lang, "tagline"))
 st.info(t(lang, "privacy_note"), icon="🔒")
+if lang == "kk":
+    st.caption(t(lang, "kk_note"))
 
 # ======================= Step 1: upload the work =======================
 st.header(t(lang, "step1"))
@@ -130,7 +132,8 @@ if "questions" in ss:
     if ss.qi < len(qs):
         q = qs[ss.qi]
         st.progress(ss.qi / len(qs), text=t(lang, "q_of", i=ss.qi + 1, n=len(qs)))
-        st.markdown(f"`{label(KINDS, lang, q['kind'])}` · `Bloom: {label(BLOOM, lang, q['bloom'])}`")
+        st.markdown(f"`{label(KINDS, lang, q['kind'])}` · `Bloom: {label(BLOOM, lang, q['bloom'])}`"
+                    + (f" · {t(lang, 'attempt', n=len(ss.attempts) + 1)}" if ss.get("attempts") else ""))
         st.subheader(q["question"])
         st.caption(t(lang, "based_on", refs=", ".join(q["refs"]) or "—"))
         show_parts(q["refs"], f"q{q['id']}")
@@ -197,8 +200,11 @@ if "questions" in ss and ss.qi >= len(ss.questions):
                 items = [tp for tp in m["topics"] if tp["level"] == level]
                 if not items:
                     st.caption(t(lang, "no_topics"))
+                prev = {q["id"]: q.get("prev_level") for q in ss.questions}
                 for tp in items:
-                    st.markdown(f"**{tp['topic']}**  \n{', '.join(tp['refs'])}")
+                    before = prev.get(tp["q"])
+                    arrow = f"  \n{LEVEL_ICON[before]} → {LEVEL_ICON[tp['level']]}" if before else ""
+                    st.markdown(f"**{tp['topic']}**  \n{', '.join(tp['refs'])}{arrow}")
                     if tp["evidence"]:
                         st.caption(f"«{tp['evidence']}»")
 
@@ -216,6 +222,27 @@ if "questions" in ss and ss.qi >= len(ss.questions):
                 st.markdown(f"> {q['answer2']}")
                 st.markdown(f"{lvl(q['eval2']['level'])}: _{q['eval2']['rationale']}_")
                 st.divider()
+
+        # ---- second attempt: only the weak topics ----
+        all_attempts = ss.get("attempts", []) + [{"questions": ss.questions, "map": m}]
+        weak = session.weak_questions(ss.questions)
+        if weak:
+            if st.button(t(lang, "retry_weak") + f" ({len(weak)})", type="primary"):
+                new_qs = run_llm(t(lang, "making_retry"), session.generate_retry,
+                                 ss.router, ss.parts, ss.questions, ss.qlang)
+                if new_qs:
+                    ss.attempts = all_attempts  # keep the previous attempt for the report
+                    ss.questions, ss.qi = new_qs, 0
+                    del ss["gap_map"]
+                    st.rerun()
+        else:
+            st.success(t(lang, "retry_none"))
+
+        # ---- report for the teacher (built locally, downloaded only if the student wants) ----
+        st.subheader(t(lang, "teacher_report"))
+        st.caption(t(lang, "teacher_help"))
+        st.download_button(t(lang, "download"), report.build(all_attempts, ss.qlang, ss.router.used),
+                           file_name="oyan_report.md", mime="text/markdown")
 
 # ---------- Sidebar status, drawn last so the numbers are up to date ----------
 with st.sidebar:

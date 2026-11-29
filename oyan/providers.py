@@ -1,6 +1,6 @@
 """Thin wrappers around each LLM API.
 
-Every function takes (key, model, system, user) and returns the raw text
+Every function takes (key, model, system, user, timeout in seconds) and returns the raw text
 of the answer, which should be JSON. Errors are raised as-is; llm.py
 decides what to do with them. Nothing here knows about the other providers.
 """
@@ -8,13 +8,12 @@ from openai import OpenAI
 from google import genai
 from google.genai import types
 
-TIMEOUT = 90  # seconds per request (Gemini can be slow on a full notebook)
 TEMPERATURE = 0.4  # a bit of variety in questions, but stable grading
 
 
-def call_openai_compatible(base_url, key, model, system, user):
+def call_openai_compatible(base_url, key, model, system, user, timeout):
     """Groq and DeepSeek both speak the OpenAI chat API."""
-    client = OpenAI(api_key=key, base_url=base_url, timeout=TIMEOUT, max_retries=0)
+    client = OpenAI(api_key=key, base_url=base_url, timeout=timeout, max_retries=0)
     resp = client.chat.completions.create(
         model=model,
         messages=[
@@ -27,14 +26,14 @@ def call_openai_compatible(base_url, key, model, system, user):
     return resp.choices[0].message.content
 
 
-def call_gemini(key, model, system, user):
+def call_gemini(key, model, system, user, timeout):
     # timeout is in milliseconds; attempts=1 turns off the SDK's own retries
     # (our router does the switching instead, so the UI never hangs).
     client = genai.Client(
         api_key=key,
         http_options=types.HttpOptions(
             api_version="v1beta",  # v1 rejects system_instruction on some models
-            timeout=TIMEOUT * 1000,
+            timeout=int(timeout * 1000),
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
@@ -50,10 +49,10 @@ def call_gemini(key, model, system, user):
     return resp.text
 
 
-def call_anthropic(key, model, system, user):
+def call_anthropic(key, model, system, user, timeout):
     """Last-resort provider. Imported lazily so it costs nothing when disabled."""
     import anthropic
-    client = anthropic.Anthropic(api_key=key, timeout=TIMEOUT, max_retries=0)
+    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0)
     resp = client.messages.create(
         model=model,
         max_tokens=4096,

@@ -187,3 +187,54 @@ def gap_map(router, parts, questions, lang):
         if ref:
             reread.append({"ref": ref[0], "why": str(r.get("why", "")).strip()})
     return {"topics": topics, "reread": reread, "summary": str(data.get("summary", "")).strip()}
+
+
+# ---------- 1 request: new questions only on weak topics (second attempt) ----------
+
+def weak_questions(questions):
+    """Questions whose final level is not "understands"."""
+    return [q for q in questions if (q["eval2"] or q["eval1"])["level"] != "understands"]
+
+
+def generate_retry(router, parts, questions, lang):
+    """One new question per weak topic. Each new question remembers the old level,
+    so the next gap map can show progress (before -> after)."""
+    known = {p["ref"] for p in parts}
+    weak = weak_questions(questions)
+    if not weak:
+        return []
+    refs = sorted({r for q in weak for r in q["refs"]}, key=_ref_key)
+    lines = []
+    for i, q in enumerate(weak, 1):
+        final = q["eval2"] or q["eval1"]
+        lines.append(f"Topic {i}: {q['focus']}\n  old question: {q['question']}\n"
+                     f"  final level: {final['level']}\n  grader note: {final['rationale']}")
+    user = prompts.RETRY.format(excerpt=excerpt(parts, refs, limit=EXCERPT_CHARS * 2), weak="\n".join(lines),
+                                lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
+    data = router.ask_json(_system(lang), user, purpose="retry questions")
+    by_topic = {}
+    for nq in data.get("questions", []):
+        try:
+            tid = int(nq.get("topic_id"))
+        except (TypeError, ValueError):
+            continue
+        if 1 <= tid <= len(weak) and tid not in by_topic and str(nq.get("question", "")).strip():
+            by_topic[tid] = nq
+    out = []
+    for tid, old in enumerate(weak, 1):
+        nq = by_topic.get(tid)
+        if not nq:
+            continue
+        out.append({
+            "id": len(out) + 1,
+            "kind": old["kind"], "bloom": old["bloom"],
+            "question": str(nq["question"]).strip(),
+            "refs": _clean_refs(nq.get("refs"), known) or old["refs"],
+            "focus": old["focus"],  # keep the same topic name so progress is easy to see
+            "look_for": [str(x) for x in nq.get("look_for", [])][:3] or old["look_for"],
+            "prev_level": (old["eval2"] or old["eval1"])["level"],
+            "answer1": None, "eval1": None, "answer2": None, "eval2": None,
+        })
+    if not out:
+        raise RehearsalError("The model did not return new questions. Please try again.")
+    return out

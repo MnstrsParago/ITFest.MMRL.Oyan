@@ -22,11 +22,14 @@ class LLMRouter:
         self.keys = secrets.get("keys", {})
         self.cooldown = config["app"].get("cooldown_seconds", 60)
         self.overload_cooldown = config["app"].get("overload_cooldown_seconds", 600)
-        self.max_wait = config["app"].get("max_wait_on_429_seconds", 15)
+        self.max_wait = config["app"].get("max_wait_on_429_seconds", 30)
+        self.timeout_small = config["app"].get("timeout_small_seconds", 30)
+        self.timeout_big = config["app"].get("timeout_big_seconds", 120)
         self.blocked_until = {}   # (provider, model, key_index) -> unix time
         self.requests = 0         # API calls made in this session (incl. failed ones)
         self.successes = 0
         self.last_used = None     # "groq / openai/gpt-oss-120b" for the UI
+        self.used = set()         # every provider/model that answered (for the report)
 
     def _targets(self):
         """All (provider, model, key_index, key) combinations in try order."""
@@ -35,14 +38,21 @@ class LLMRouter:
                 for i, key in enumerate(self.keys.get(p["name"], [])):
                     yield p, model, i, key
 
+    def _timeout(self, system, user):
+        """Small prompts (grading) must be fast; only the full-work prompt may take long.
+        A short timeout lets us leave an overloaded model quickly."""
+        size = len(system) + len(user)
+        return self.timeout_big if size > 12000 else self.timeout_small
+
     def _call(self, p, model, key, system, user):
         self.requests += 1
+        timeout = self._timeout(system, user)
         if p["kind"] == "openai":
-            return providers.call_openai_compatible(p["base_url"], key, model, system, user)
+            return providers.call_openai_compatible(p["base_url"], key, model, system, user, timeout)
         if p["kind"] == "gemini":
-            return providers.call_gemini(key, model, system, user)
+            return providers.call_gemini(key, model, system, user, timeout)
         if p["kind"] == "anthropic":
-            return providers.call_anthropic(key, model, system, user)
+            return providers.call_anthropic(key, model, system, user, timeout)
         raise ValueError(f"Unknown provider kind: {p['kind']}")
 
     def ask_json(self, system, user, purpose="request"):
@@ -73,6 +83,7 @@ class LLMRouter:
                         )
                 self.successes += 1
                 self.last_used = f"{p['name']} / {model}"
+                self.used.add(self.last_used)
                 self._log(purpose, p, model, i, "OK")
                 return data
             except LLMError:
