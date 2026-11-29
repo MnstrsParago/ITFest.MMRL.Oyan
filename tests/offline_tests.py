@@ -78,6 +78,11 @@ check("name, group, e-mail, phone, ID removed",
 check("code like `name: str` / `id: int = 0` is kept", "name: str = 'x'" in out and "id: int = 0" in out)
 check("COVID-19 is not a group code", "COVID-19" in out)
 check("student sees what was removed", {r["type"] for r in removed} >= {"name", "group", "email", "phone", "id"})
+dd = "| Field | Meaning |\nName: SalePrice\nSalePrice is the target.\nИмя: Айгерим Нурлановна\nАйгерим сделала EDA."
+clean2, _ = privacy.redact_parts([{"ref": "Part 1", "kind": "text", "text": dd}])
+out2 = clean2[0]["text"]
+check("'Name: SalePrice' (data dictionary) is NOT a person", out2.count("SalePrice") == 2)
+check("'Имя: <full name>' is removed everywhere", "Айгерим" not in out2 and "Нурлановна" not in out2)
 
 # ---------- notebook loading ----------
 nb = {"cells": [

@@ -13,7 +13,10 @@ so the student can see it (transparency).
 import re
 
 # label words -> placeholder. Matching is case-insensitive.
-NAME_LABELS = r"student(?:\s+name)?|author|full\s+name|name|студент(?:ка)?|автор|фио|имя|выполнил(?:а|и)?|оқушы|білім\s+алушы|аты-жөні|орындаған"
+# Strong labels surely introduce a person. Weak ones ("Name:", "Имя:") also appear in data
+# dictionaries ("Name: SalePrice"), so their value must look like a full name (2-4 words).
+NAME_LABELS = r"student(?:\s+name)?|author|full\s+name|студент(?:ка)?|автор|фио|выполнил(?:а|и)?|оқушы|білім\s+алушы|аты-жөні|орындаған"
+WEAK_NAME_LABELS = r"name|имя"
 GROUP_LABELS = r"group|группа|топ"
 ID_LABELS = r"student\s+id|id|student\s+no\.?|номер\s+студента|студенческий(?:\s+билет)?|иин|iin|жсн"
 
@@ -26,6 +29,7 @@ def _label_re(labels):
 
 LABEL_RULES = [
     ("name", _label_re(NAME_LABELS), "[NAME]"),
+    ("name_weak", _label_re(WEAK_NAME_LABELS), "[NAME]"),
     ("group", _label_re(GROUP_LABELS), "[GROUP]"),
     ("id", _label_re(ID_LABELS), "[ID]"),
 ]
@@ -45,8 +49,16 @@ WORD_RE = re.compile(r"[^\W\d_]{3,}")  # words of 3+ letters (any alphabet)
 NAME_VALUE_RE = re.compile(r"^[^\W\d_][^\W\d_.'-]*\.?(?:[ 	]+[^\W\d_][^\W\d_.'-]*\.?){0,3}(?:[ 	]*[,;].*)?$")
 
 
+# A word that can be part of a person's name: Capital + lowercase letters ("Иван", "Petrov").
+# Code names like "SalePrice" or "LotFrontage" don't match, so they are never replaced everywhere.
+NAME_WORD_RE = re.compile(r"^[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{2,}$")
+
+
 def _looks_valid(kind, value):
     value = value.strip("*_ 	")
+    if kind == "name_weak":
+        words = re.split(r"[,;]", value)[0].split()
+        return 2 <= len(words) <= 4 and all(NAME_WORD_RE.match(w) for w in words)
     if kind == "name":
         return bool(NAME_VALUE_RE.match(value)) and value[:1].isupper()
     if "=" in value or "(" in value:
@@ -60,10 +72,12 @@ def _find_names(texts):
     """Collect name words that appear after a name label, e.g. 'Абданур', 'Аязбек'."""
     names = set()
     for t in texts:
-        for m in LABEL_RULES[0][1].finditer(t):
-            if _looks_valid("name", m.group("value")):
-                # only the name itself, not what follows a comma
-                names.update(WORD_RE.findall(re.split(r"[,;]", m.group("value"))[0]))
+        for kind, rx, _ in LABEL_RULES[:2]:  # strong and weak name labels
+            for m in rx.finditer(t):
+                if _looks_valid(kind, m.group("value")):
+                    # only the name itself (not what follows a comma), only name-like words
+                    words = WORD_RE.findall(re.split(r"[,;]", m.group("value"))[0])
+                    names.update(w for w in words if NAME_WORD_RE.match(w))
     return names
 
 
@@ -72,7 +86,7 @@ def redact_text(text, names, removed):
         def repl(m, kind=kind, ph=ph):
             if not _looks_valid(kind, m.group("value")):
                 return m.group(0)
-            removed.append({"type": kind, "value": m.group("value").strip("*_ ")})
+            removed.append({"type": "name" if kind == "name_weak" else kind, "value": m.group("value").strip("*_ ")})
             return f"{m.group('pre')}{m.group('label')}{m.group('mid')}{ph}"
         text = rx.sub(repl, text)
     for kind, rx, ph in PATTERN_RULES:
