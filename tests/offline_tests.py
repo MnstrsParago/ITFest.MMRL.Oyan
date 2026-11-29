@@ -165,6 +165,7 @@ from oyan import report  # noqa: E402
 ev = {"level": "unsure", "restates_code": False, "quote": "", "rationale": "R", "refs": ["Cell 1"],
       "followup": "F?", "model": "groq / m"}
 rq = [{"id": 1, "kind": "core", "bloom": "understand", "question": "Q?", "refs": ["Cell 1"], "focus": "f",
+       "look_for": ["SECRET_RUBRIC"],
        "answer1": "line one\nline two", "eval1": ev, "answer2": "a2", "eval2": ev}]
 rmap = {"topics": [{"q": 1, "topic": "T", "level": "unsure", "evidence": "", "refs": ["Cell 1"]}],
         "reread": [{"ref": "Cell 1", "why": "W?"}], "summary": "S"}
@@ -172,6 +173,7 @@ for lang in ("ru", "en", "kk"):
     md = report.build([{"questions": rq, "map": rmap}], lang, {"groq / m"})
     low = md.lower()
     check(f"report ({lang}): teacher decides, no 'cheated' labels, multi-line answers quoted",
-          "**" in md and "> line two" in md and "списано" not in low and "cheated" not in low and "copied" not in low)
+          "**" in md and "> line two" in md and "списано" not in low and "cheated" not in low and "copied" not in low
+          and "SECRET_RUBRIC" not in md)
 
 print(f"\nAll {passed} offline checks passed.")
