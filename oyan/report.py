@@ -84,6 +84,6 @@ def build(attempts, lang, models_used):
                 f"{x['followup']}: {q['eval1']['followup']}", "",
                 f"{x['answer2']}:", _quote(q["answer2"]), "",
                 f"**{x['level']}:** {label(LEVELS, lang, final['level'])}{prev}  ",
-                f"**{x['reason']}:** {final['rationale']}", "", "---", "",
+                f"**{x['reason']}:** {final['rationale']}" + (f" _({final['model']})_" if final.get("model") else ""), "", "---", "",
             ]
     return "\n".join(out)

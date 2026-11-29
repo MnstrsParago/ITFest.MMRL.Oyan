@@ -271,6 +271,7 @@ def evaluate(router, parts, q, answer, lang, round_no):
         "rationale": str(data.get("rationale", "")).strip(),
         "refs": _clean_refs(data.get("refs"), known) or q["refs"],
         "followup": str(data.get("followup", "")).strip() if round_no == 1 else "",
+        "model": router.last_used,  # which provider/model gave this grade (shown to the student)
     }
     if hint_fixed or garbled(result["rationale"]):
         result["rationale"] = SAFE_RATIONALE[level][lang]

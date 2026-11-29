@@ -63,7 +63,7 @@ def show_eval(e, key):
     st.markdown(f"**{t(lang, 'why')}:** {e['rationale']}")
     if e["quote"]:
         st.markdown(f"**{t(lang, 'quote')}:** _«{e['quote']}»_")
-    st.caption(t(lang, "reread_here", refs=", ".join(e["refs"])))
+    st.caption(t(lang, "reread_here", refs=", ".join(e["refs"])) + (f" · {e['model']}" if e.get("model") else ""))
 
 
 def quote(text):
