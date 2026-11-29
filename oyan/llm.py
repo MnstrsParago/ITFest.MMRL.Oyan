@@ -72,13 +72,10 @@ class LLMRouter:
         purpose is only for the console log, e.g. "questions".
         """
         errors = []
-        too_large = set()  # (provider, model) that said "request too large" for THIS prompt
         for p, model, i, key in self._targets():
             tag = (p["name"], model, i)
             if self.blocked_until.get(tag, 0) > time.time():
                 continue  # this key+model hit a rate limit recently
-            if (p["name"], model) in too_large:
-                continue  # the other key has the same size limit, don't waste a request
             try:
                 raw = self._call_waiting(p, model, i, key, system, user, purpose)
                 data = parse_json(raw)
@@ -104,10 +101,9 @@ class LLMRouter:
                 if code == 429:
                     # rate limit is per key: block only this key+model for a while
                     self.blocked_until[tag] = time.time() + self.cooldown
-                elif code == 413 or "too large" in str(err).lower():
-                    # prompt is bigger than this model's per-request/per-minute token limit
-                    too_large.add((p["name"], model))
-                elif (code and code >= 500) or "timeout" in type(err).__name__.lower():
+                # 413 (too large): nothing to block. Keys can have different limits
+                # (seen on Groq), so the next key is still worth one quick try.
+                if (code and code >= 500) or "timeout" in type(err).__name__.lower():
                     # server overloaded or hanging: the model is down for every key
                     for j, _ in enumerate(self.keys.get(p["name"], [])):
                         self.blocked_until[(p["name"], model, j)] = time.time() + self.overload_cooldown

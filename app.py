@@ -116,11 +116,29 @@ if "work_text" in ss:
             qs = run_llm(t(lang, "making_questions"), session.generate_questions,
                          ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS)
             if qs:
-                ss.questions, ss.qi, ss.qlang = qs, 0, lang
+                ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, False
                 st.rerun()
+            else:
+                ss.gen_failed = True  # no model took the whole work
+
+        # Fallback, never silent: the student sees what is shortened and decides.
+        # Only question generation uses the short version; grading still sees full cells.
+        if ss.get("gen_failed"):
+            short, n_cut = loader.compact(ss.parts, CONFIG["app"].get("compact_chars", 22000))
+            st.warning(t(lang, "compact_offer", n_cut=n_cut, full=len(ss.work_text), short=len(short)))
+            with st.expander(t(lang, "compact_preview")):
+                st.code(short, language=None)
+            if st.button(t(lang, "compact_btn")):
+                qs = run_llm(t(lang, "making_questions"), session.generate_questions,
+                             ss.router, ss.parts, short, lang, N_QUESTIONS)
+                if qs:
+                    ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, True
+                    st.rerun()
 
 if "questions" in ss:
     qs = ss.questions
+    if ss.get("compact_used"):
+        st.caption(t(lang, "compact_used"))
     # finished questions, collapsed
     for q in qs[:ss.qi]:
         final = q["eval2"]

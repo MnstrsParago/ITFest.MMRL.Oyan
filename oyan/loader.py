@@ -84,6 +84,25 @@ def render(parts) -> str:
     return "\n\n".join(f"[{p['ref']} | {p['kind']}]\n{p['text']}" for p in parts)
 
 
+def compact(parts, target_chars: int):
+    """Shorter version of the work for models with small limits (used ONLY if the student agrees).
+
+    Every part keeps its header (so "Cell 12" refs stay valid) and its beginning;
+    long parts are cut to the same maximum length and marked with [...].
+    Returns (text, number_of_cut_parts).
+    """
+    full = render(parts)
+    if len(full) <= target_chars:
+        return full, 0
+    lo, hi = 50, max(len(p["text"]) for p in parts)
+    while lo < hi:  # binary search: the biggest per-part limit that still fits
+        mid = (lo + hi + 1) // 2
+        size = sum(min(len(p["text"]), mid) + 30 for p in parts)
+        lo, hi = (mid, hi) if size <= target_chars else (lo, mid - 1)
+    cut = [{**p, "text": p["text"][:lo].rstrip() + "\n[...]"} if len(p["text"]) > lo else p for p in parts]
+    return render(cut), sum(len(p["text"]) > lo for p in parts)
+
+
 def check_length(text: str, max_chars: int):
     """Raise a clear error instead of letting the API fail on a huge input."""
     if len(text) > max_chars:

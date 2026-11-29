@@ -28,6 +28,11 @@ QUESTIONS = """Below is the student's work. Parts are marked with headers like [
 {work}
 </work>
 
+First, list in "decisions" the 6-10 most important decisions the author made in this work
+(what was done + where, e.g. "predicts log(SalePrice) instead of SalePrice — Cell 20"). Prefer decisions that
+change the results (data transformations, cleaning, model and parameter choices, validation) over routine steps (imports, plots).
+Then build the questions from these decisions.
+
 Write exactly {n} defense questions about THIS work, with difficulty rising along Bloom's taxonomy:
 - Question 1, kind "core", bloom "understand": ONE short question about the main goal or main result of the work (one sentence, not a list of sub-questions).
 - Questions 2..{n_mid_end}, kind "method" or "what_if" (mix both), bloom "apply" or "analyze":
@@ -38,7 +43,11 @@ Write exactly {n} defense questions about THIS work, with difficulty rising alon
 What makes a good question:
 - It is about the MEANING of a decision or result ("why did you predict log(SalePrice) instead of SalePrice?"), never about syntax, library API, or "what does this line print".
 - It names the concrete thing in the work (the variable, step, model, number), so it could not be asked about any other work.
-- It asks about ONE decision and the author can answer it in 3-5 sentences.
+  This applies to EVERY question, including the core and the limitations ones
+  (bad: "What is the main goal of this project?", "What are the limitations of your approach?";
+   good, from a different work: "Your classifier reaches 87% accuracy on a dataset where 85% of letters are not spam: what does this number really say?").
+- It asks about ONE decision, ONE thing at a time: max ~30 words, never two questions joined by "and" / "и" / "және".
+  The author can answer it in 3-5 sentences.
 - It contains no answer and no hint of the answer, and no "(e.g. ...)" examples of what to talk about.
 - The questions cover different parts of the work (do not ask twice about the same decision).
 
@@ -51,7 +60,8 @@ For each question also give:
   This is a hidden rubric for grading and is never shown to the student.
 
 JSON shape:
-{{"questions": [{{"id": 1, "kind": "core", "bloom": "understand", "question": "...", "refs": ["Cell 2"], "focus": "...", "look_for": ["...", "..."]}}]}}"""
+{{"decisions": ["... — Cell 20", "..."],
+  "questions": [{{"id": 1, "kind": "core", "bloom": "understand", "question": "...", "refs": ["Cell 2"], "focus": "...", "look_for": ["...", "..."]}}]}}"""
 
 
 # One request per answer: grade it AND (in round 1) ask exactly one follow-up.
