@@ -127,7 +127,7 @@ NOT_HINTS = {
     "объяс", "упоми", "ссыла", "связы", "указы", "модел", "ответ", "работ", "влиян", "влияе", "опред",
     "показ", "произ", "данны", "котор", "почем", "также", "может", "этого", "через", "решен",
     "повли", "измен", "приве", "получ", "значе", "важно", "испол", "оценк", "трени", "обуча",
-    "резул", "качес", "предс", "прогн", "testi", "train", "value", "chang", "resul",
+    "резул", "качес", "предс", "прогн", "testi", "train", "value", "chang", "resul", "valid", "impac",
     "menti", "expla", "links", "model", "answe", "relat", "affec", "effec", "which", "about", "would",
     "түсін", "айтад", "байла", "модел", "жауап", "жұмыс", "әсері", "арқыл",
 }
@@ -158,9 +158,25 @@ SAFE_RATIONALE = {
     "not_explained": {"ru": "Ответ пока не объясняет, почему.", "en": "The answer does not yet explain why.",
                       "kk": "Жауап әзірге неліктен екенін түсіндірмейді."},
 }
-SAFE_FOLLOWUP = {"ru": "Почему ты выбрал(а) именно такое решение в этой части работы?",
-                 "en": "Why did you choose exactly this solution in this part of the work?",
-                 "kk": "Неліктен жұмыстың осы бөлігінде дәл осы шешімді таңдадыңыз?"}
+# Neutral follow-ups by question kind (used only if the model's own follow-up had hints or was empty).
+SAFE_FOLLOWUP = {
+    "core": {"ru": "Что именно в твоих результатах ({refs}) подтверждает этот ответ?",
+             "en": "What exactly in your results ({refs}) supports this answer?",
+             "kk": "Нәтижелеріңдегі ({refs}) нақты не бұл жауапты дәлелдейді?"},
+    "method": {"ru": "Почему ты выбрал(а) именно это решение, а не другое? Посмотри ещё раз на {refs}.",
+               "en": "Why did you choose this solution and not another one? Look again at {refs}.",
+               "kk": "Неліктен басқасын емес, дәл осы шешімді таңдадың? {refs} бөлігін қайта қара."},
+    "what_if": {"ru": "Что конкретно изменилось бы в твоих результатах? Посмотри ещё раз на {refs}.",
+                "en": "What exactly would change in your results? Look again at {refs}.",
+                "kk": "Нәтижелеріңде нақты не өзгерер еді? {refs} бөлігін қайта қара."},
+    "limitations": {"ru": "Как это ограничение может изменить выводы твоей работы ({refs})?",
+                    "en": "How could this limitation change the conclusions of your work ({refs})?",
+                    "kk": "Бұл шектеу жұмысыңның қорытындыларын ({refs}) қалай өзгертуі мүмкін?"},
+}
+
+
+def safe_followup(q, lang):
+    return SAFE_FOLLOWUP.get(q["kind"], SAFE_FOLLOWUP["method"])[lang].format(refs=", ".join(q["refs"]) or "—")
 
 
 def evaluate(router, parts, q, answer, lang, round_no):
@@ -214,10 +230,10 @@ def evaluate(router, parts, q, answer, lang, round_no):
     if hint_fixed:
         result["rationale"] = SAFE_RATIONALE[level][lang]
         if round_no == 1:
-            result["followup"] = SAFE_FOLLOWUP[lang]
+            result["followup"] = safe_followup(q, lang)
     if round_no == 1 and not result["followup"]:
         # we promised exactly one follow-up; a safe generic one if the model forgot
-        result["followup"] = SAFE_FOLLOWUP[lang]
+        result["followup"] = safe_followup(q, lang)
     return result
 
 
