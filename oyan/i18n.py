@@ -5,6 +5,9 @@ LANG_NAMES = {"ru": "Русский", "en": "English", "kk": "Қазақша"}
 T = {
     "en": {
         "tagline": "Rehearse the defense of your own work before you submit it.",
+        "intro": "Rehearse the defense of your own work before you submit it: the AI asks questions about it, never gives ready answers, and at the end shows a gap map of what to reread.",
+        "intro_privacy": "Your work is not saved; your name and group are removed before anything is sent to the AI.",
+        "try_example": "Try on an example (AML Lab 1)",
         "step1": "1. Upload your work",
         "upload": "File (.py, .ipynb, .md, .txt)",
         "paste": "…or paste the text",
@@ -93,6 +96,9 @@ T = {
     },
     "ru": {
         "tagline": "Отрепетируй защиту своей работы до сдачи.",
+        "intro": "Репетиция защиты своей работы до сдачи: ИИ задаёт вопросы именно по ней, не даёт готовых ответов, а в конце показывает карту пробелов — что перечитать.",
+        "intro_privacy": "Работа не сохраняется, имя и группа вырезаются до отправки в ИИ.",
+        "try_example": "Попробовать на примере (AML Lab 1)",
         "step1": "1. Загрузи свою работу",
         "upload": "Файл (.py, .ipynb, .md, .txt)",
         "paste": "…или вставь текст",
@@ -177,6 +183,9 @@ T = {
     },
     "kk": {
         "tagline": "Жұмысыңды тапсырмас бұрын оны қорғауды жаттықтыр.",
+        "intro": "Жұмысыңды тапсырмас бұрын оны қорғауды жаттықтыр: ЖИ дәл сол жұмыс бойынша сұрақ қояды, дайын жауап бермейді, ал соңында олқылықтар картасын көрсетеді — нені қайта оқу керек.",
+        "intro_privacy": "Жұмыс сақталмайды, аты-жөнің мен тобың ЖИ-ге жібермес бұрын өшіріледі.",
+        "try_example": "Мысалда байқап көру (AML Lab 1)",
         "step1": "1. Жұмысыңды жүкте",
         "upload": "Файл (.py, .ipynb, .md, .txt)",
         "paste": "…немесе мәтінді қой",

@@ -170,6 +170,19 @@ check("map failure: a plain rerun makes no new request", router3.requests == n)
 button(at3, "Построить").click().run()
 check("map failure: the button builds the map", "gap_map" in at3.session_state)
 
+# ---------- 3a. expert path: "Try on an example" -> rehearsal starts at once ----------
+router6 = FakeRouter()
+at6 = new_app(router6)
+check("first screen: intro line and privacy line",
+      any("карту пробелов" in m.value for m in at6.markdown) and any("имя и группа вырезаются" in i.value for i in at6.info))
+button(at6, "Попробовать на примере").click().run()
+no_errors(at6)
+check("example: rehearsal started with one click (first question shown)",
+      "questions" in at6.session_state and at6.session_state["qi"] == 0 and router6.requests == 1
+      and any(s.value == "Q1?" for s in at6.subheader))
+check("example: no personal data in the demo work",
+      all(w not in at6.session_state["work_text"] for w in ["Абданур", "Аязбек", "BDA-2406", "240887"]))
+
 # ---------- 3b. "I don't know" is one click ----------
 router5 = FakeRouter()
 at5 = AppTest.from_file(APP, default_timeout=60)

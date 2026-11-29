@@ -20,6 +20,7 @@ from oyan.llm import LLMError, LLMRouter
 ROOT = Path(__file__).parent
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
 N_QUESTIONS = CONFIG["app"].get("num_questions", 5)
+EXAMPLE = ROOT / "examples" / "aml_lab1_demo.ipynb"  # demo work for the "Try an example" button
 
 st.set_page_config(page_title="Oyan", page_icon="🎓", layout="centered")
 ss = st.session_state
@@ -125,31 +126,44 @@ def run_llm(spinner_text, fn, *args):
         return None
 
 
+def prepare_work(filename, data, pasted, extra):
+    """Load -> remove personal data -> check length -> start making questions in the background."""
+    parts = loader.load_work(filename, data, pasted)
+    clean, removed = privacy.redact_parts(parts, extra)
+    text = loader.render(clean)
+    loader.check_length(text, CONFIG["app"]["max_input_chars"])
+    # Keep only the CLEAN version; the original is not stored.
+    ss.parts, ss.removed, ss.work_text = clean, removed, text
+    # Questions are made from a SQUEEZED version (no glossary, no print/plot/comment lines),
+    # so it fits Groq's 8000 tokens/minute. Grading later uses the full cells.
+    ss.q_text, ss.squeeze = loader.squeeze(clean)
+    ss.gen_failed = False
+    ss.prefetch = start_prefetch(ss.router, clean, ss.q_text, lang, plain)
+
+
 st.title("Oyan")
-st.write(t(lang, "tagline"))
-st.info(t(lang, "privacy_note"), icon="🔒")
+# Two lines for a first-time visitor (e.g. an expert): what it is, and what happens to the work.
+st.write(t(lang, "intro"))
+st.info(t(lang, "intro_privacy"), icon="🔒")
 if lang == "kk":
     st.caption(t(lang, "kk_note"))
 
 # ======================= Step 1: upload the work =======================
 st.header(t(lang, "step1"))
 if "questions" not in ss:
+    # One click for experts: the demo AML Lab 1 (no outputs, no name/group) and the rehearsal starts.
+    if st.button(t(lang, "try_example"), type="primary"):
+        try:
+            prepare_work(EXAMPLE.name, EXAMPLE.read_bytes(), None, "")
+            ss.autostart = True  # Step 2 starts the rehearsal right away
+        except (loader.LoadError, OSError) as e:
+            st.error(str(e))
     up = st.file_uploader(t(lang, "upload"), type=loader.SUPPORTED)
     pasted = st.text_area(t(lang, "paste"), height=120)
     extra = st.text_input(t(lang, "extra"), help=t(lang, "extra_help"))
-    if st.button(t(lang, "prepare"), type="primary"):
+    if st.button(t(lang, "prepare")):
         try:
-            parts = loader.load_work(up.name if up else None, up.getvalue() if up else None, pasted)
-            clean, removed = privacy.redact_parts(parts, extra)
-            text = loader.render(clean)
-            loader.check_length(text, CONFIG["app"]["max_input_chars"])
-            # Keep only the CLEAN version; the original is not stored.
-            ss.parts, ss.removed, ss.work_text = clean, removed, text
-            # Questions are made from a SQUEEZED version (no glossary, no print/plot/comment lines),
-            # so it fits Groq's 8000 tokens/minute. Grading later uses the full cells.
-            ss.q_text, ss.squeeze = loader.squeeze(clean)
-            ss.gen_failed = False
-            ss.prefetch = start_prefetch(ss.router, clean, ss.q_text, lang, plain)
+            prepare_work(up.name if up else None, up.getvalue() if up else None, pasted, extra)
         except loader.LoadError as e:
             st.error(str(e))
 
@@ -180,7 +194,7 @@ if "work_text" in ss:
                      code_before=sq["code_before"], code_after=sq["code_after"], gloss=sq["glossary_chars"]))
         with st.expander(t(lang, "squeeze_preview")):
             st.code(ss.q_text, language=None)
-        if st.button(t(lang, "start"), type="primary"):
+        if st.button(t(lang, "start"), type="primary") or ss.pop("autostart", False):
             box = ss.get("prefetch")
             ss.prefetch = None  # use the background result once; a retry makes a fresh request
             if box and box["lang"] == lang and box["plain"] == plain:
