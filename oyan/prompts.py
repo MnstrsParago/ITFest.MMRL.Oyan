@@ -22,6 +22,13 @@ Write every user-facing string in {lang_name}. Keep code identifiers, refs and t
 Return exactly one JSON object and nothing else."""
 
 
+# Examples of good wording per language, added to SYSTEM only for that language.
+# Kazakh: filled from corrections by a native speaker (the author). Format: bad -> good pairs.
+LANG_EXAMPLES = {
+    "kk": "",  # e.g. '\nGood Kazakh wording (follow this style):\n- bad: "..." -> good: "..."'
+}
+
+
 # Accessibility: added to SYSTEM when the student turns on "plain wording"
 # (e.g. studying in a second language, dyslexia). Changes only HOW texts are written.
 PLAIN = """

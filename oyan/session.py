@@ -59,7 +59,9 @@ def strip_reason(text):
 
 def _system(lang, plain=False):
     """Shared rules for every request; plain=True adds the simple-wording mode (accessibility)."""
-    return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang]) + (prompts.PLAIN if plain else "")
+    return (prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
+            + prompts.LANG_EXAMPLES.get(lang, "")  # e.g. native-speaker Kazakh examples
+            + (prompts.PLAIN if plain else ""))
 
 
 def _clean_refs(refs, known):
