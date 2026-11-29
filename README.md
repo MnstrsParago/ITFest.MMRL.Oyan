@@ -164,6 +164,7 @@ anthropic = ["..."]
 
 ```powershell
 ..\.venv\Scripts\python tests\offline_tests.py      # 32 проверки, без API и без ключей, ~1 с
+..\.venv\Scripts\python tests\ui_tests.py           # 14 проверок интерфейса с подставной моделью, без API, ~1 мин
 ..\.venv\Scripts\python tools\eval_grading.py STATE.json CASES.json   # проверка оценщика на реальном API
 ```
 
@@ -234,6 +235,7 @@ app.py  после 5 вопросов
 | `tools/list_models.py` | разовая проверка: какие модели доступны по ключам (Claude не запрашивает) |
 | `tools/eval_grading.py` | проверка оценщика на ответах с известным уровнем (реальный API) |
 | `tests/offline_tests.py` | офлайн-тесты без API |
+| `tests/ui_tests.py` | тесты интерфейса (Streamlit AppTest) с подставной моделью |
 
 ## Известные ограничения
 
