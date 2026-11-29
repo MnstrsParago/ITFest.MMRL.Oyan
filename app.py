@@ -68,6 +68,19 @@ def show_eval(e):
     st.caption(t(lang, "reread_here", refs=", ".join(e["refs"])) + (f" · {e['model']}" if e.get("model") else ""))
 
 
+def answer_buttons(text):
+    """'Send' and 'I don't know' buttons inside an answer form. Returns (answer, was_sent).
+
+    'I don't know' is one click on purpose: admitting a gap honestly is better than inventing.
+    """
+    left, right = st.columns(2)
+    sent = left.form_submit_button(t(lang, "send"), type="primary")
+    dont_know = right.form_submit_button(t(lang, "dont_know"))
+    if dont_know:
+        return t(lang, "dont_know_text"), True
+    return text, sent
+
+
 def quote(text):
     """Student's answer as a markdown quote; every line gets '>' so long answers stay quoted."""
     st.markdown("\n".join("> " + line for line in (text or "").splitlines()) or "> —")
@@ -216,7 +229,8 @@ if "questions" in ss:
         if q["eval1"] is None:
             with st.form(f"a1_{q['id']}"):
                 ans = st.text_area(t(lang, "your_answer"), height=150)
-                if st.form_submit_button(t(lang, "send"), type="primary"):
+                ans, sent = answer_buttons(ans)
+                if sent:
                     if not ans.strip():
                         st.warning(t(lang, "empty_answer"))
                     else:
@@ -234,7 +248,8 @@ if "questions" in ss:
             if q["eval2"] is None:
                 with st.form(f"a2_{q['id']}"):
                     ans2 = st.text_area(t(lang, "your_followup"), height=120)
-                    if st.form_submit_button(t(lang, "send"), type="primary"):
+                    ans2, sent2 = answer_buttons(ans2)
+                    if sent2:
                         if not ans2.strip():
                             st.warning(t(lang, "empty_answer"))
                         else:

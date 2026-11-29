@@ -170,6 +170,16 @@ check("map failure: a plain rerun makes no new request", router3.requests == n)
 button(at3, "Построить").click().run()
 check("map failure: the button builds the map", "gap_map" in at3.session_state)
 
+# ---------- 3b. "I don't know" is one click ----------
+router5 = FakeRouter()
+at5 = AppTest.from_file(APP, default_timeout=60)
+preload(at5, router=router5, parts=parts, removed=removed, work_text=loader.render(parts))
+at5.run()
+button(at5, "Начать репетицию").click().run()
+button(at5, "Не знаю").click().run()
+no_errors(at5)
+check("'Не знаю' button sends 'Не знаю.' as the answer", at5.session_state["questions"][0]["answer1"] == "Не знаю.")
+
 # ---------- 4. Kazakh interface + plain wording reach the model ----------
 router4 = FakeRouter()
 at4 = AppTest.from_file(APP, default_timeout=60)
