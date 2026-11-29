@@ -102,6 +102,52 @@ def quote_in_answer(quote, answer):
     return bool(q) and q in norm(answer)
 
 
+# ---------- hint guard: the student must not get the answer through our words ----------
+# The hidden rubric ("look_for") names what a good answer contains. If a word from it shows up in
+# the rationale or the follow-up, but the student and the question never used it, that word is a hint.
+STEM = 5  # compare the first 5 letters: rough, but works for Russian / Kazakh word endings
+WORD_RE = re.compile(r"[^\W\d_]{5,}")
+# rubric "meta" words that are not hints (mentions, explains, model, answer...)
+NOT_HINTS = {
+    "объяс", "упоми", "ссыла", "связы", "указы", "модел", "ответ", "работ", "влиян", "влияе", "опред",
+    "показ", "произ", "данны", "котор", "почем", "также", "может", "этого", "через", "решен",
+    "повли", "измен", "приве", "получ", "значе", "важно", "испол", "оценк", "трени", "обуча",
+    "резул", "качес", "предс", "прогн", "testi", "train", "value", "chang", "resul",
+    "menti", "expla", "links", "model", "answe", "relat", "affec", "effec", "which", "about", "would",
+    "түсін", "айтад", "байла", "модел", "жауап", "жұмыс", "әсері", "арқыл",
+}
+
+
+def _stems(text):
+    return {w.lower()[:STEM] for w in WORD_RE.findall(text or "")}
+
+
+def hint_stems(q, answers):
+    """Stems from the hidden rubric that the question and the student's answers do NOT contain."""
+    allowed = _stems(q["question"] + " " + " ".join(a or "" for a in answers))
+    return _stems(" ".join(q["look_for"])) - allowed - NOT_HINTS
+
+
+def leaked(texts, stems):
+    found = set()
+    for t in texts:
+        found |= _stems(t) & stems
+    return sorted(found)
+
+
+SAFE_RATIONALE = {
+    "understands": {"ru": "Ответ объясняет причину своими словами.", "en": "The answer explains the reason in your own words.",
+                    "kk": "Жауап себебін өз сөзіңмен түсіндіреді."},
+    "unsure": {"ru": "Ответ раскрывает вопрос только частично.", "en": "The answer covers the question only partly.",
+               "kk": "Жауап сұрақты ішінара ғана ашады."},
+    "not_explained": {"ru": "Ответ пока не объясняет, почему.", "en": "The answer does not yet explain why.",
+                      "kk": "Жауап әзірге неліктен екенін түсіндірмейді."},
+}
+SAFE_FOLLOWUP = {"ru": "Почему ты выбрал(а) именно такое решение в этой части работы?",
+                 "en": "Why did you choose exactly this solution in this part of the work?",
+                 "kk": "Неліктен жұмыстың осы бөлігінде дәл осы шешімді таңдадыңыз?"}
+
+
 def evaluate(router, parts, q, answer, lang, round_no):
     known = {p["ref"] for p in parts}
     lang_name = prompts.LANG_NAMES_FOR_MODEL[lang]
@@ -116,7 +162,25 @@ def evaluate(router, parts, q, answer, lang, round_no):
         history=history, round_no=round_no, answer=answer.strip() or "(empty)",
         lang_name=lang_name, round_rules=rules,
     )
-    data = router.ask_json(_system(lang), user, purpose=f"grade q{q['id']} r{round_no}")
+    purpose = f"grade q{q['id']} r{round_no}"
+    data = router.ask_json(_system(lang), user, purpose=purpose)
+
+    # Hint guard: one rewrite if the reply uses rubric words the student never used.
+    # Only for weak answers: if the student already understands, naming a term gives nothing away.
+    answers = [q.get("answer1"), answer] if round_no == 2 else [answer]
+    stems = hint_stems(q, answers)
+    weak_answer = data.get("level") != "understands"
+    bad = leaked([data.get("rationale", ""), data.get("followup", "")], stems) if weak_answer else []
+    hint_fixed = False
+    if bad:
+        print(f"[Oyan guard] {purpose}: hint words {bad} -> asking for a rewrite", flush=True)
+        words = sorted({w for w in WORD_RE.findall(" ".join(q["look_for"])) if w.lower()[:STEM] in bad})
+        data = router.ask_json(_system(lang), user + prompts.REWRITE_NO_HINTS.format(words=", ".join(words)),
+                               purpose=purpose + " rewrite")
+        bad = leaked([data.get("rationale", ""), data.get("followup", "")], stems)
+        hint_fixed = bool(bad)  # still leaking -> neutral texts below
+        if bad:
+            print(f"[Oyan guard] {purpose}: still {bad} -> neutral rationale/follow-up", flush=True)
 
     level = data.get("level") if data.get("level") in LEVELS else "unsure"
     restates = bool(data.get("restates_code"))
@@ -132,11 +196,13 @@ def evaluate(router, parts, q, answer, lang, round_no):
         "refs": _clean_refs(data.get("refs"), known) or q["refs"],
         "followup": str(data.get("followup", "")).strip() if round_no == 1 else "",
     }
+    if hint_fixed:
+        result["rationale"] = SAFE_RATIONALE[level][lang]
+        if round_no == 1:
+            result["followup"] = SAFE_FOLLOWUP[lang]
     if round_no == 1 and not result["followup"]:
         # we promised exactly one follow-up; a safe generic one if the model forgot
-        result["followup"] = {"ru": "Почему ты выбрал(а) именно такое решение в этой части работы?",
-                              "en": "Why did you choose exactly this solution in this part of the work?",
-                              "kk": "Неліктен жұмыстың осы бөлігінде дәл осы шешімді таңдадыңыз?"}[lang]
+        result["followup"] = SAFE_FOLLOWUP[lang]
     return result
 
 

@@ -109,6 +109,13 @@ ROUND2_RULES = """- This is round 2: grade the student's understanding of the WH
   A strong first answer stays "understands" even if the deeper follow-up was answered only partly; a weak first answer can rise if the second answer explains the reason.
 - "followup": empty string "" (no more questions in round 2)."""
 
+# Added to the grading prompt only when the hint guard (session.py) caught hint words.
+REWRITE_NO_HINTS = """
+
+IMPORTANT: your previous reply used words that give the student a hint: {words}.
+Write the reply again. The "rationale" and "followup" must NOT contain these words, their forms or synonyms.
+Describe only which part of the question was not addressed, using words from the question and from the student's answer."""
+
 HISTORY_ROUND2 = """
 Earlier in this question:
 - Student's first answer: <answer>{first_answer}</answer>
