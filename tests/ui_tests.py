@@ -41,6 +41,7 @@ class FakeRouter:
 
     def ask_json(self, system, user, purpose=""):
         self.requests += 1
+        self.last_system = system  # lets tests check language / plain-wording rules
         time.sleep(self.delay)
         if self.fail_long and len(user) > 30000:
             raise LLMError("All AI providers are unavailable right now")
@@ -168,5 +169,19 @@ at3.run()
 check("map failure: a plain rerun makes no new request", router3.requests == n)
 button(at3, "Построить").click().run()
 check("map failure: the button builds the map", "gap_map" in at3.session_state)
+
+# ---------- 4. Kazakh interface + plain wording reach the model ----------
+router4 = FakeRouter()
+at4 = AppTest.from_file(APP, default_timeout=60)
+preload(at4, router=router4, parts=parts, removed=removed, work_text=loader.render(parts))
+at4.run()
+at4.sidebar.selectbox[0].set_value("kk").run()
+at4.sidebar.toggle[0].set_value(True).run()
+button(at4, "Жаттығуды бастау").click().run()
+no_errors(at4)
+check("Kazakh: interface in Kazakh, the model is asked to write in Kazakh",
+      at4.header[0].value == "1. Жұмысыңды жүкте" and "Write every user-facing string in Kazakh" in router4.last_system)
+check("plain wording: the rule is added to the request", "PLAIN WORDING MODE" in router4.last_system)
+check("Kazakh: Bloom and kind labels in Kazakh", any("Жұмыстың мәні" in m.value for m in at4.markdown))
 
 print(f"\nAll {passed} UI checks passed.")
