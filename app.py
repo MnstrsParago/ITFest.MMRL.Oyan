@@ -36,6 +36,8 @@ if "router" not in ss:
 with st.sidebar:
     langs = CONFIG["app"]["languages"]
     lang = st.selectbox("Language / Язык / Тіл", langs, format_func=lambda c: LANG_NAMES.get(c, c))
+    # Accessibility: simple wording of questions and comments (applies to the next AI texts).
+    plain = st.toggle(t(lang, "plain"), key="plain", help=t(lang, "plain_help"))
     if st.button(t(lang, "reset")):
         for k in list(ss.keys()):
             if k != "router":
@@ -71,18 +73,18 @@ def quote(text):
     st.markdown("\n".join("> " + line for line in (text or "").splitlines()) or "> —")
 
 
-def start_prefetch(router, parts, text, q_lang):
+def start_prefetch(router, parts, text, q_lang, plain):
     """Start making the questions in a background thread right after the work is prepared.
 
     The student reads the "removed data" table meanwhile, so a slow model (Gemini can take
     1-2 minutes) is less visible. It is the same single request the Start button would make.
     The thread only calls our own code, never st.* functions.
     """
-    box = {"lang": q_lang, "done": False, "questions": None, "error": None}
+    box = {"lang": q_lang, "plain": plain, "done": False, "questions": None, "error": None}
 
     def work():
         try:
-            box["questions"] = session.generate_questions(router, parts, text, q_lang, N_QUESTIONS)
+            box["questions"] = session.generate_questions(router, parts, text, q_lang, N_QUESTIONS, plain)
         except Exception as e:  # shown to the student when they press Start
             box["error"] = e
         box["done"] = True
@@ -131,7 +133,7 @@ if "questions" not in ss:
             # Keep only the CLEAN version; the original is not stored.
             ss.parts, ss.removed, ss.work_text = clean, removed, text
             ss.gen_failed = False
-            ss.prefetch = start_prefetch(ss.router, clean, text, lang)
+            ss.prefetch = start_prefetch(ss.router, clean, text, lang, plain)
         except loader.LoadError as e:
             st.error(str(e))
 
@@ -157,11 +159,11 @@ if "work_text" in ss:
         if st.button(t(lang, "start"), type="primary"):
             box = ss.get("prefetch")
             ss.prefetch = None  # use the background result once; a retry makes a fresh request
-            if box and box["lang"] == lang:
+            if box and box["lang"] == lang and box["plain"] == plain:
                 qs = run_llm(t(lang, "making_questions"), wait_prefetch, box)
             else:  # no prefetch, or the language was changed after preparing
                 qs = run_llm(t(lang, "making_questions"), session.generate_questions,
-                             ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS)
+                             ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS, plain)
             if qs:
                 ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, False
                 st.rerun()
@@ -177,7 +179,7 @@ if "work_text" in ss:
                 st.code(short, language=None)
             if st.button(t(lang, "compact_btn")):
                 qs = run_llm(t(lang, "making_questions"), session.generate_questions,
-                             ss.router, ss.parts, short, lang, N_QUESTIONS)
+                             ss.router, ss.parts, short, lang, N_QUESTIONS, plain)
                 if qs:
                     ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, True
                     st.rerun()
@@ -218,7 +220,7 @@ if "questions" in ss:
                     if not ans.strip():
                         st.warning(t(lang, "empty_answer"))
                     else:
-                        e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans, ss.qlang, 1)
+                        e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans, ss.qlang, 1, plain)
                         if e:
                             q["answer1"], q["eval1"] = ans, e
                             st.rerun()
@@ -237,7 +239,7 @@ if "questions" in ss:
                             st.warning(t(lang, "empty_answer"))
                         else:
                             q["answer2"] = ans2  # needed by the round-2 prompt
-                            e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans2, ss.qlang, 2)
+                            e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans2, ss.qlang, 2, plain)
                             if e:
                                 q["eval2"] = e
                                 st.rerun()
@@ -257,7 +259,7 @@ if "questions" in ss and ss.qi >= len(ss.questions):
     # Build the map once automatically; if it fails, only a button retries it
     # (so ordinary clicks never silently spend requests).
     if "gap_map" not in ss and (not ss.get("map_failed") or st.button(t(lang, "to_map"), type="primary")):
-        m = run_llm(t(lang, "making_map"), session.gap_map, ss.router, ss.parts, ss.questions, ss.qlang)
+        m = run_llm(t(lang, "making_map"), session.gap_map, ss.router, ss.parts, ss.questions, ss.qlang, plain)
         if m:
             ss.gap_map, ss.map_failed = m, False
         else:
@@ -305,7 +307,7 @@ if "questions" in ss and ss.qi >= len(ss.questions):
         if weak:
             if st.button(t(lang, "retry_weak") + f" ({len(weak)})", type="primary"):
                 new_qs = run_llm(t(lang, "making_retry"), session.generate_retry,
-                                 ss.router, ss.parts, ss.questions, ss.qlang)
+                                 ss.router, ss.parts, ss.questions, ss.qlang, plain)
                 if new_qs:
                     ss.attempts = all_attempts  # keep the previous attempt for the report
                     ss.questions, ss.qi = new_qs, 0

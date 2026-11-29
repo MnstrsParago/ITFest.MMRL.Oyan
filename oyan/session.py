@@ -57,8 +57,9 @@ def strip_reason(text):
     return REASON_RE.sub("", text).strip()
 
 
-def _system(lang):
-    return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
+def _system(lang, plain=False):
+    """Shared rules for every request; plain=True adds the simple-wording mode (accessibility)."""
+    return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang]) + (prompts.PLAIN if plain else "")
 
 
 def _clean_refs(refs, known):
@@ -101,11 +102,11 @@ def outline(parts):
 
 # ---------- 1 request: all questions ----------
 
-def generate_questions(router, parts, work_text, lang, n=5):
+def generate_questions(router, parts, work_text, lang, n=5, plain=False):
     known = {p["ref"] for p in parts}
     user = prompts.QUESTIONS.format(work=work_text, n=n, n_mid_end=n - 1,
                                     lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
-    data = router.ask_json(_system(lang), user, purpose="questions")
+    data = router.ask_json(_system(lang, plain), user, purpose="questions")
     questions = []
     for q in _dicts(data, "questions"):
         text = strip_examples(str(q.get("question", "")))
@@ -218,7 +219,7 @@ def safe_followup(q, lang):
     return SAFE_FOLLOWUP.get(q["kind"], SAFE_FOLLOWUP["method"])[lang].format(refs=", ".join(q["refs"]) or "—")
 
 
-def evaluate(router, parts, q, answer, lang, round_no):
+def evaluate(router, parts, q, answer, lang, round_no, plain=False):
     known = {p["ref"] for p in parts}
     lang_name = prompts.LANG_NAMES_FOR_MODEL[lang]
     if round_no == 1:
@@ -233,7 +234,7 @@ def evaluate(router, parts, q, answer, lang, round_no):
         lang_name=lang_name, round_rules=rules,
     )
     purpose = f"grade q{q['id']} r{round_no}"
-    data = router.ask_json(_system(lang), user, purpose=purpose)
+    data = router.ask_json(_system(lang, plain), user, purpose=purpose)
 
     # Hint guard: one rewrite if the reply uses rubric words the student never used.
     # Only for weak answers: if the student already understands, naming a term gives nothing away.
@@ -247,7 +248,7 @@ def evaluate(router, parts, q, answer, lang, round_no):
         words = sorted({w for w in WORD_RE.findall(" ".join(q["look_for"])) if w.lower()[:STEM] in bad})
         first = data
         level_now = first.get("level") if first.get("level") in LEVELS else "unsure"
-        rewrite = router.ask_json(_system(lang), user + prompts.REWRITE_NO_HINTS.format(
+        rewrite = router.ask_json(_system(lang, plain), user + prompts.REWRITE_NO_HINTS.format(
             words=", ".join(words), level=level_now), purpose=purpose + " rewrite")
         # The rewrite only changes the WORDING. The grade itself (level, code-retelling flag,
         # quote) stays from the first reply, so asking again can't change the student's level.
@@ -285,7 +286,7 @@ def evaluate(router, parts, q, answer, lang, round_no):
 
 # ---------- 1 request: gap map ----------
 
-def gap_map(router, parts, questions, lang):
+def gap_map(router, parts, questions, lang, plain=False):
     known = {p["ref"] for p in parts}
     blocks = []
     for q in questions:
@@ -300,7 +301,7 @@ def gap_map(router, parts, questions, lang):
         outline=outline(parts), results="\n\n".join(blocks),
         lang_name=prompts.LANG_NAMES_FOR_MODEL[lang],
     )
-    data = router.ask_json(_system(lang), user, purpose="gap map")
+    data = router.ask_json(_system(lang, plain), user, purpose="gap map")
 
     # Topic levels come from the graded answers (deterministic), the model only names
     # the topic and picks the evidence quote. So the map can't contradict the grading.
@@ -376,7 +377,7 @@ def weak_questions(questions):
     return [q for q in questions if (q["eval2"] or q["eval1"])["level"] != "understands"]
 
 
-def generate_retry(router, parts, questions, lang):
+def generate_retry(router, parts, questions, lang, plain=False):
     """One new question per weak topic. Each new question remembers the old level,
     so the next gap map can show progress (before -> after)."""
     known = {p["ref"] for p in parts}
@@ -391,7 +392,7 @@ def generate_retry(router, parts, questions, lang):
                      f"  final level: {final['level']}\n  grader note: {final['rationale']}")
     user = prompts.RETRY.format(excerpt=excerpt(parts, refs, limit=EXCERPT_CHARS * 2), weak="\n".join(lines),
                                 lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
-    data = router.ask_json(_system(lang), user, purpose="retry questions")
+    data = router.ask_json(_system(lang, plain), user, purpose="retry questions")
     by_topic = {}
     for nq in _dicts(data, "questions"):
         try:

@@ -22,6 +22,14 @@ Write every user-facing string in {lang_name}. Keep code identifiers, refs and t
 Return exactly one JSON object and nothing else."""
 
 
+# Accessibility: added to SYSTEM when the student turns on "plain wording"
+# (e.g. studying in a second language, dyslexia). Changes only HOW texts are written.
+PLAIN = """
+PLAIN WORDING MODE (the student asked for it): write every student-facing text in short sentences
+(about 15 words or fewer), with common words and one idea per sentence. Keep the technical terms that are
+in the work itself; do not add new ones. All rules above still apply."""
+
+
 QUESTIONS = """Below is the student's work. Parts are marked with headers like [Cell 12 | code] or [Part 3 | text].
 
 <work>
