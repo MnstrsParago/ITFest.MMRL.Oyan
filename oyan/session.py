@@ -172,8 +172,19 @@ def _stems(text):
 
 def hint_stems(q, answers):
     """Stems from the hidden rubric that the question and the student's answers do NOT contain."""
-    allowed = _stems(q["question"] + " " + " ".join(a or "" for a in answers))
+    seen = q["question"] + " " + " ".join(a or "" for a in answers)
+    allowed = _stems(seen) | _stems(to_cyrillic(seen))  # "alpha" in the question allows "альфа"
     return _stems(" ".join(q["look_for"])) - allowed - NOT_HINTS
+
+
+LATIN_TO_CYRILLIC = {"alpha": "альфа", "lambda": "лямбда", "beta": "бета", "sigma": "сигма",
+                     "pipeline": "пайплайн", "lasso": "лассо", "ridge": "ридж"}
+
+
+def to_cyrillic(text):
+    """The same ML words written in Cyrillic, so a transliteration is not taken for a hint."""
+    low = text.lower()
+    return " ".join(cyr for lat, cyr in LATIN_TO_CYRILLIC.items() if lat in low)
 
 
 def leaked(texts, stems):

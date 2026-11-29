@@ -158,6 +158,8 @@ stems = session.hint_stems(q, ["Чтобы тест был честным."])
 check("rubric word the student never used is a hint", session.leaked(["Не назвал утечку данных."], stems) == ["утечк"])
 stems2 = session.hint_stems(q, ["Чтобы не было утечки данных."])
 check("the same word is fine once the student used it", session.leaked(["Назвал утечку данных."], stems2) == [])
+qa = {"question": "Why alpha = 0.001 for Lasso?", "look_for": ["альфа мәнінің әсері"]}
+check("transliteration ('alpha' -> 'альфа') is not a hint", "альфа" not in session.hint_stems(qa, ["білмеймін"]))
 
 # ---------- teacher report ----------
 from oyan import report  # noqa: E402
