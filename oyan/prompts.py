@@ -82,6 +82,8 @@ Student's answer (round {round_no} of 2):
 Rubric (choose one "level"):
 - "understands": explains the main reason or meaning correctly in their own words, consistent with the work. The rubric aspects are a guide, not a checklist: do not require every aspect, and never require things the question did not ask.
 - "unsure": partly right, vague, generic (could be said about any work), or mixes correct and wrong ideas.
+  Also "unsure": the answer only names a fact or property ("the price is skewed", "Lasso zeroes coefficients")
+  without saying why that matters for this decision or result.
 - "not_explained": empty, "I don't know", wrong, off-topic, OR only restates what the code does ("here fit is called", "this line drops columns") without saying WHY.
 
 Rules:
@@ -113,7 +115,7 @@ ROUND2_RULES = """- This is round 2: grade the student's understanding of the WH
 REWRITE_NO_HINTS = """
 
 IMPORTANT: your previous reply used words that give the student a hint: {words}.
-Write the reply again. The "rationale" and "followup" must NOT contain these words, their forms or synonyms.
+Write the reply again with the SAME "level" ("{level}"). The "rationale" and "followup" must NOT contain these words, their forms or synonyms.
 Describe only which part of the question was not addressed, using words from the question and from the student's answer."""
 
 HISTORY_ROUND2 = """

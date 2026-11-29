@@ -138,7 +138,7 @@ NOT_HINTS = {
     "резул", "качес", "предс", "прогн", "testi", "train", "value", "chang", "resul", "valid", "impac",
     "menti", "expla", "links", "model", "answe", "relat", "affec", "effec", "which", "about", "would",
     "түсін", "айтад", "байла", "модел", "жауап", "жұмыс", "әсері", "арқыл",
-    "сипат", "дерек", "нәтиж", "көрсе", "қолда", "өзгер", "описы", "конкр", "приме",
+    "сипат", "дерек", "нәтиж", "көрсе", "қолда", "өзгер", "описы", "конкр", "приме", "могут",
 }
 
 
@@ -224,8 +224,14 @@ def evaluate(router, parts, q, answer, lang, round_no):
     if bad:
         print(f"[Oyan guard] {purpose}: hint words {bad} -> asking for a rewrite", flush=True)
         words = sorted({w for w in WORD_RE.findall(" ".join(q["look_for"])) if w.lower()[:STEM] in bad})
-        data = router.ask_json(_system(lang), user + prompts.REWRITE_NO_HINTS.format(words=", ".join(words)),
-                               purpose=purpose + " rewrite")
+        first = data
+        level_now = first.get("level") if first.get("level") in LEVELS else "unsure"
+        rewrite = router.ask_json(_system(lang), user + prompts.REWRITE_NO_HINTS.format(
+            words=", ".join(words), level=level_now), purpose=purpose + " rewrite")
+        # The rewrite only changes the WORDING. The grade itself (level, code-retelling flag,
+        # quote) stays from the first reply, so asking again can't change the student's level.
+        data = {**rewrite, "level": first.get("level"), "restates_code": first.get("restates_code"),
+                "quote": first.get("quote")}
         bad = leaked([data.get("rationale", ""), data.get("followup", "")], stems)
         hint_fixed = bool(bad)  # still leaking -> neutral texts below
         if bad:
