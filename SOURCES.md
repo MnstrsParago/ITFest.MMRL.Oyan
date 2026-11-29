@@ -22,7 +22,9 @@
 | [openai](https://github.com/openai/openai-python) | 3.60.0 | Apache 2.0 | клиент для Groq и DeepSeek (OpenAI-совместимый API) |
 | [google-genai](https://github.com/googleapis/python-genai) | 3.6.1 | Apache 2.0 | клиент Gemini |
 | [anthropic](https://github.com/anthropics/anthropic-sdk-python) | 2.14.0 | MIT | клиент Anthropic (резерв) |
-| Python standard library (`json`, `re`, `tomllib`) | 3.11 | PSF | разбор файлов, удаление личных данных, конфиг |
+| Python standard library (`json`, `re`, `tomllib`, `threading`, `concurrent.futures`) | 3.11 | PSF | разбор файлов, удаление личных данных, конфиг, фоновая подготовка вопросов, проверка моделей |
+
+Тесты: `streamlit.testing` (AppTest, входит в Streamlit) для тестов интерфейса; остальные тесты на чистом Python.
 
 ## Методические основы
 
