@@ -186,6 +186,11 @@ if "questions" in ss:
     qs = ss.questions
     if ss.get("compact_used"):
         st.caption(t(lang, "compact_used"))
+    if qs and qs[0].get("decisions"):
+        with st.expander(t(lang, "decisions")):
+            st.caption(t(lang, "decisions_help"))
+            for d in qs[0]["decisions"]:
+                st.markdown(f"- {d}")
     # finished questions, collapsed
     for q in qs[:ss.qi]:
         final = q["eval2"]
