@@ -328,3 +328,11 @@ with st.sidebar:
     with st.expander(t(lang, "status_title")):
         for name, paused in ss.router.status():
             st.caption(f"{'⏸' if paused else '✅'} {name}: {t(lang, 'status_blocked' if paused else 'status_ready')}")
+        # Explicit warm-up (e.g. before a demo): costs one tiny request per model, says so on the button.
+        n_models = len(ss.router.status())
+        if st.button(t(lang, "probe", n=n_models)):
+            with st.spinner(t(lang, "probing")):
+                ss.probe = ss.router.probe()
+            st.rerun()
+        for name, ok, sec in ss.get("probe", []):
+            st.caption(f"{'🟢' if ok else '🔴'} {name}: {sec:.1f} s")

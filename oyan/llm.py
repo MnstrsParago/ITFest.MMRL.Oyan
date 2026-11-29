@@ -49,6 +49,38 @@ class LLMRouter:
                 out.append((f"{p['name']} / {model}", paused))
         return out
 
+    def probe(self):
+        """Warm-up before a demo: one tiny request to every enabled model (first key), in parallel.
+
+        Returns [(name, ok, seconds)]. Overloaded models get paused like after a real error,
+        so the next real request goes straight to a model that works.
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(p, model):
+            key = (self.keys.get(p["name"]) or [None])[0]
+            if key is None:
+                return f"{p['name']} / {model}", False, 0.0
+            start = time.time()
+            try:
+                ok = parse_json(self._call(p, model, key, "Return JSON only.", 'Reply {"ok": true}')) is not None
+            except Exception as err:
+                code = providers.status_code(err)
+                if code == 429:
+                    self.blocked_until[(p["name"], model, 0)] = time.time() + self.cooldown
+                elif (code and code >= 500) or "timeout" in type(err).__name__.lower():
+                    for j, _ in enumerate(self.keys.get(p["name"], [])):
+                        self.blocked_until[(p["name"], model, j)] = time.time() + self.overload_cooldown
+                ok = False
+            return f"{p['name']} / {model}", ok, time.time() - start
+
+        pairs = [(p, m) for p in self.providers for m in p["models"]]
+        with ThreadPoolExecutor(max_workers=len(pairs) or 1) as pool:
+            results = list(pool.map(lambda pm: one(*pm), pairs))
+        for name, ok, sec in results:
+            print(f"[Oyan probe] {name}: {'OK' if ok else 'FAILED'} in {sec:.1f}s", flush=True)
+        return results
+
     def _timeout(self, system, user):
         """Small prompts (grading) must be fast; only the full-work prompt may take long.
         A short timeout lets us leave an overloaded model quickly."""
