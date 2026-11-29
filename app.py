@@ -24,7 +24,11 @@ ss = st.session_state
 
 # One router per browser session: it keeps the request counter and rate-limit cooldowns.
 if "router" not in ss:
-    ss.router = LLMRouter(CONFIG, dict(st.secrets))
+    try:
+        ss.router = LLMRouter(CONFIG, {"keys": dict(st.secrets["keys"])})
+    except (KeyError, FileNotFoundError):
+        st.error("API keys not found: create .streamlit/secrets.toml with a [keys] section (see README).")
+        st.stop()
 
 # ---------- Sidebar: language + reset (status lines are drawn at the very end) ----------
 with st.sidebar:
@@ -58,6 +62,11 @@ def show_eval(e, key):
     if e["quote"]:
         st.markdown(f"**{t(lang, 'quote')}:** _«{e['quote']}»_")
     st.caption(t(lang, "reread_here", refs=", ".join(e["refs"])))
+
+
+def quote(text):
+    """Student's answer as a markdown quote; every line gets '>' so long answers stay quoted."""
+    st.markdown("\n".join("> " + line for line in (text or "").splitlines()) or "> —")
 
 
 def run_llm(spinner_text, fn, *args):
@@ -144,9 +153,9 @@ if "questions" in ss:
         final = q["eval2"]
         with st.expander(f"{t(lang, 'done_q', i=q['id'])}: {lvl(final['level'])} · {q['focus']}"):
             st.markdown(f"**{q['question']}**")
-            st.markdown(f"> {q['answer1']}")
+            quote(q['answer1'])
             st.markdown(f"**{t(lang, 'followup')}:** {q['eval1']['followup']}")
-            st.markdown(f"> {q['answer2']}")
+            quote(q['answer2'])
             show_eval(final, f"done{q['id']}")
 
     if ss.qi < len(qs):
@@ -171,7 +180,7 @@ if "questions" in ss:
                             q["answer1"], q["eval1"] = ans, e
                             st.rerun()
         else:
-            st.markdown(f"> {q['answer1']}")
+            quote(q['answer1'])
             show_eval(q["eval1"], f"e1{q['id']}")
             st.markdown(f"#### {t(lang, 'followup')}")
             st.markdown(f"**{q['eval1']['followup']}**")
@@ -192,7 +201,7 @@ if "questions" in ss:
                             else:
                                 q["answer2"] = None
             else:
-                st.markdown(f"> {q['answer2']}")
+                quote(q['answer2'])
                 show_eval(q["eval2"], f"e2{q['id']}")
                 last = ss.qi == len(qs) - 1
                 if st.button(t(lang, "to_map") if last else t(lang, "next"), type="primary"):
@@ -202,10 +211,14 @@ if "questions" in ss:
 # ======================= Step 3: gap map =======================
 if "questions" in ss and ss.qi >= len(ss.questions):
     st.header(t(lang, "step3"))
-    if "gap_map" not in ss:
+    # Build the map once automatically; if it fails, only a button retries it
+    # (so ordinary clicks never silently spend requests).
+    if "gap_map" not in ss and (not ss.get("map_failed") or st.button(t(lang, "to_map"), type="primary")):
         m = run_llm(t(lang, "making_map"), session.gap_map, ss.router, ss.parts, ss.questions, ss.qlang)
         if m:
-            ss.gap_map = m
+            ss.gap_map, ss.map_failed = m, False
+        else:
+            ss.map_failed = True
     if "gap_map" in ss:
         m = ss.gap_map
         st.warning(t(lang, "not_grade"), icon="ℹ️")
@@ -236,10 +249,10 @@ if "questions" in ss and ss.qi >= len(ss.questions):
         with st.expander(t(lang, "details")):
             for q in ss.questions:
                 st.markdown(f"**Q{q['id']}. {q['question']}**  \n{t(lang, 'based_on', refs=', '.join(q['refs']))}")
-                st.markdown(f"> {q['answer1']}")
+                quote(q['answer1'])
                 st.markdown(f"_{q['eval1']['rationale']}_")
                 st.markdown(f"**{t(lang, 'followup')}:** {q['eval1']['followup']}")
-                st.markdown(f"> {q['answer2']}")
+                quote(q['answer2'])
                 st.markdown(f"{lvl(q['eval2']['level'])}: _{q['eval2']['rationale']}_")
                 st.divider()
 
