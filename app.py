@@ -6,6 +6,8 @@ Flow: 1) upload work -> 2) questions, answer + one follow-up each -> 3) gap map.
 Everything about the student's work lives only in st.session_state
 (memory of this browser session). Nothing is written to disk.
 """
+import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -69,6 +71,35 @@ def quote(text):
     st.markdown("\n".join("> " + line for line in (text or "").splitlines()) or "> —")
 
 
+def start_prefetch(router, parts, text, q_lang):
+    """Start making the questions in a background thread right after the work is prepared.
+
+    The student reads the "removed data" table meanwhile, so a slow model (Gemini can take
+    1-2 minutes) is less visible. It is the same single request the Start button would make.
+    The thread only calls our own code, never st.* functions.
+    """
+    box = {"lang": q_lang, "done": False, "questions": None, "error": None}
+
+    def work():
+        try:
+            box["questions"] = session.generate_questions(router, parts, text, q_lang, N_QUESTIONS)
+        except Exception as e:  # shown to the student when they press Start
+            box["error"] = e
+        box["done"] = True
+
+    threading.Thread(target=work, daemon=True).start()
+    return box
+
+
+def wait_prefetch(box):
+    """Wait for the background questions (with the normal spinner) and return them."""
+    while not box["done"]:
+        time.sleep(0.5)
+    if box["error"]:
+        raise box["error"]
+    return box["questions"]
+
+
 def run_llm(spinner_text, fn, *args):
     """Call the model with a spinner; show a clear error instead of crashing."""
     try:
@@ -99,6 +130,8 @@ if "questions" not in ss:
             loader.check_length(text, CONFIG["app"]["max_input_chars"])
             # Keep only the CLEAN version; the original is not stored.
             ss.parts, ss.removed, ss.work_text = clean, removed, text
+            ss.gen_failed = False
+            ss.prefetch = start_prefetch(ss.router, clean, text, lang)
         except loader.LoadError as e:
             st.error(str(e))
 
@@ -122,8 +155,13 @@ if "work_text" in ss:
 
     if "questions" not in ss:
         if st.button(t(lang, "start"), type="primary"):
-            qs = run_llm(t(lang, "making_questions"), session.generate_questions,
-                         ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS)
+            box = ss.get("prefetch")
+            ss.prefetch = None  # use the background result once; a retry makes a fresh request
+            if box and box["lang"] == lang:
+                qs = run_llm(t(lang, "making_questions"), wait_prefetch, box)
+            else:  # no prefetch, or the language was changed after preparing
+                qs = run_llm(t(lang, "making_questions"), session.generate_questions,
+                             ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS)
             if qs:
                 ss.questions, ss.qi, ss.qlang, ss.compact_used = qs, 0, lang, False
                 st.rerun()
