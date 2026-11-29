@@ -260,7 +260,36 @@ def gap_map(router, parts, questions, lang):
         if q["refs"] and not set(q["refs"]) & {x["ref"] for x in reread}:
             reread.append({"ref": q["refs"][-1], "why": q["question"]})
     reread = reread[:5]
-    return {"topics": topics, "reread": reread, "summary": str(data.get("summary", "")).strip()}
+
+    # Hint guard for the map (no extra request): a reread note that leaks rubric words of a weak
+    # question is replaced by that question itself; a leaking summary by a plain local one.
+    weak_stems = {}
+    for q in weak:
+        stems = hint_stems(q, [q["answer1"], q["answer2"]])
+        for ref in q["refs"] + (q["eval2"] or q["eval1"])["refs"]:
+            weak_stems.setdefault(ref, (set(), q))[0].update(stems)
+    for r in reread:
+        stems, q = weak_stems.get(r["ref"], (set(), None))
+        if q and leaked([r["why"]], stems):
+            print(f"[Oyan guard] gap map: hint in reread note for {r['ref']} -> using the question", flush=True)
+            r["why"] = q["question"]
+    summary = str(data.get("summary", "")).strip()
+    all_weak_stems = set().union(*[s for s, _ in weak_stems.values()]) if weak_stems else set()
+    if not summary or leaked([summary], all_weak_stems):
+        print("[Oyan guard] gap map: hint in summary -> local summary", flush=True)
+        summary = local_summary(topics, lang)
+    return {"topics": topics, "reread": reread, "summary": summary}
+
+
+def local_summary(topics, lang):
+    """Plain summary from topic names only, used when the model's summary had hints."""
+    good = ", ".join(tp["topic"] for tp in topics if tp["level"] == "understands") or "—"
+    weak = ", ".join(tp["topic"] for tp in topics if tp["level"] != "understands") or "—"
+    return {
+        "ru": f"Уверенно объясняешь: {good}. Стоит перечитать и проговорить ещё раз: {weak}.",
+        "en": f"You explain confidently: {good}. Worth rereading and saying again: {weak}.",
+        "kk": f"Сенімді түсіндіресің: {good}. Қайта оқып, тағы айтып көру керек: {weak}.",
+    }[lang]
 
 
 # ---------- 1 request: new questions only on weak topics (second attempt) ----------
