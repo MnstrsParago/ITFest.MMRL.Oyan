@@ -21,6 +21,8 @@ class LLMRouter:
         self.providers = [p for p in config["providers"] if p.get("enabled")]
         self.keys = secrets.get("keys", {})
         self.cooldown = config["app"].get("cooldown_seconds", 60)
+        self.overload_cooldown = config["app"].get("overload_cooldown_seconds", 600)
+        self.max_wait = config["app"].get("max_wait_on_429_seconds", 15)
         self.blocked_until = {}   # (provider, model, key_index) -> unix time
         self.requests = 0         # API calls made in this session (incl. failed ones)
         self.successes = 0
@@ -49,12 +51,15 @@ class LLMRouter:
         purpose is only for the console log, e.g. "questions".
         """
         errors = []
+        too_large = set()  # (provider, model) that said "request too large" for THIS prompt
         for p, model, i, key in self._targets():
             tag = (p["name"], model, i)
             if self.blocked_until.get(tag, 0) > time.time():
                 continue  # this key+model hit a rate limit recently
+            if (p["name"], model) in too_large:
+                continue  # the other key has the same size limit, don't waste a request
             try:
-                raw = self._call(p, model, key, system, user)
+                raw = self._call_waiting(p, model, i, key, system, user, purpose)
                 data = parse_json(raw)
                 if data is None:
                     # Broken JSON: exactly one retry on the same target.
@@ -77,10 +82,13 @@ class LLMRouter:
                 if code == 429:
                     # rate limit is per key: block only this key+model for a while
                     self.blocked_until[tag] = time.time() + self.cooldown
-                elif code and code >= 500:
-                    # server overloaded: the model is down for every key, skip all its keys
+                elif code == 413 or "too large" in str(err).lower():
+                    # prompt is bigger than this model's per-request/per-minute token limit
+                    too_large.add((p["name"], model))
+                elif (code and code >= 500) or "timeout" in type(err).__name__.lower():
+                    # server overloaded or hanging: the model is down for every key
                     for j, _ in enumerate(self.keys.get(p["name"], [])):
-                        self.blocked_until[(p["name"], model, j)] = time.time() + self.cooldown
+                        self.blocked_until[(p["name"], model, j)] = time.time() + self.overload_cooldown
                 # Log type and code only. Never log the key.
                 msg = f"{type(err).__name__} (HTTP {code})" if code else type(err).__name__
                 errors.append(f"{p['name']}/{model}/key{i}: {msg}")
@@ -90,9 +98,34 @@ class LLMRouter:
             "Wait a minute and try again.\nDetails: " + "; ".join(errors[-6:])
         )
 
+    def _call_waiting(self, p, model, i, key, system, user, purpose):
+        """Call once; on 429 with a short Retry-After, wait and try the same key again.
+
+        Waiting ~5-15 s for fast Groq is better than falling to a slow, overloaded model.
+        """
+        try:
+            return self._call(p, model, key, system, user)
+        except Exception as err:
+            wait = retry_after(err)
+            if providers.status_code(err) != 429 or wait is None or wait > self.max_wait:
+                raise
+            self._log(purpose, p, model, i, f"429, waiting {wait:.0f}s and retrying")
+            time.sleep(wait + 0.5)
+            return self._call(p, model, key, system, user)
+
     def _log(self, purpose, p, model, i, status):
         print(f"[Oyan LLM] #{self.requests} {purpose}: {p['name']}/{model}/key{i} {status} "
               f"| session total: {self.requests} requests, {self.successes} OK", flush=True)
+
+
+def retry_after(err):
+    """Seconds from the Retry-After header of a 429, or None if unknown."""
+    resp = getattr(err, "response", None)
+    headers = getattr(resp, "headers", None) or {}
+    try:
+        return float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        return None
 
 
 def parse_json(raw):

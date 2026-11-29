@@ -8,7 +8,7 @@ from openai import OpenAI
 from google import genai
 from google.genai import types
 
-TIMEOUT = 90  # seconds per request
+TIMEOUT = 90  # seconds per request (Gemini can be slow on a full notebook)
 TEMPERATURE = 0.4  # a bit of variety in questions, but stable grading
 
 
@@ -33,6 +33,7 @@ def call_gemini(key, model, system, user):
     client = genai.Client(
         api_key=key,
         http_options=types.HttpOptions(
+            api_version="v1beta",  # v1 rejects system_instruction on some models
             timeout=TIMEOUT * 1000,
             retry_options=types.HttpRetryOptions(attempts=1),
         ),

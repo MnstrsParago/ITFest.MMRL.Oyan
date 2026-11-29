@@ -2,6 +2,7 @@
 
 Run:  streamlit run app.py
 
+Flow: 1) upload work -> 2) questions, answer + one follow-up each -> 3) gap map.
 Everything about the student's work lives only in st.session_state
 (memory of this browser session). Nothing is written to disk.
 """
@@ -10,12 +11,13 @@ from pathlib import Path
 
 import streamlit as st
 
-from oyan import loader, privacy
-from oyan.i18n import LANG_NAMES, t
-from oyan.llm import LLMRouter
+from oyan import loader, privacy, session
+from oyan.i18n import BLOOM, KINDS, LANG_NAMES, LEVEL_ICON, LEVELS, label, t
+from oyan.llm import LLMError, LLMRouter
 
 ROOT = Path(__file__).parent
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
+N_QUESTIONS = CONFIG["app"].get("num_questions", 5)
 
 st.set_page_config(page_title="Oyan", page_icon="🎓", layout="centered")
 ss = st.session_state
@@ -24,47 +26,199 @@ ss = st.session_state
 if "router" not in ss:
     ss.router = LLMRouter(CONFIG, dict(st.secrets))
 
-# ---------- Sidebar: language + reset ----------
+# ---------- Sidebar: language + reset (status lines are drawn at the very end) ----------
 with st.sidebar:
     langs = CONFIG["app"]["languages"]
-    lang = st.selectbox("Language / Язык", langs, format_func=lambda c: LANG_NAMES.get(c, c))
+    lang = st.selectbox("Language / Язык / Тіл", langs, format_func=lambda c: LANG_NAMES.get(c, c))
     if st.button(t(lang, "reset")):
         for k in list(ss.keys()):
             if k != "router":
                 del ss[k]
         st.rerun()
-    if ss.router.last_used:
-        st.caption(t(lang, "model_line", who=ss.router.last_used))
-    st.caption(f"API requests: {ss.router.requests}")
+
+
+def lvl(level):
+    return f"{LEVEL_ICON[level]} {label(LEVELS, lang, level)}"
+
+
+def show_parts(refs, key):
+    """Transparency: let the student see exactly which parts a question/grade relies on."""
+    if not refs:
+        return
+    with st.expander(t(lang, "show_parts") + f" ({', '.join(refs)})"):
+        st.code(session.excerpt(ss.parts, refs), language=None)
+
+
+def show_eval(e, key):
+    """One grade: level, reason, exact quote from the answer, parts to reread."""
+    st.markdown(f"**{t(lang, 'level_title')}:** {lvl(e['level'])}")
+    if e["restates_code"]:
+        st.warning(t(lang, "restated"))
+    st.markdown(f"**{t(lang, 'why')}:** {e['rationale']}")
+    if e["quote"]:
+        st.markdown(f"**{t(lang, 'quote')}:** _«{e['quote']}»_")
+    st.caption(t(lang, "reread_here", refs=", ".join(e["refs"])))
+
+
+def run_llm(spinner_text, fn, *args):
+    """Call the model with a spinner; show a clear error instead of crashing."""
+    try:
+        with st.spinner(spinner_text):
+            return fn(*args)
+    except (LLMError, session.RehearsalError) as e:
+        st.error(str(e))
+        return None
+
 
 st.title("Oyan")
 st.write(t(lang, "tagline"))
 st.info(t(lang, "privacy_note"), icon="🔒")
 
-# ---------- Step 1: upload the work ----------
+# ======================= Step 1: upload the work =======================
 st.header(t(lang, "step1"))
-up = st.file_uploader(t(lang, "upload"), type=loader.SUPPORTED)
-pasted = st.text_area(t(lang, "paste"), height=120)
-extra = st.text_input(t(lang, "extra"), help=t(lang, "extra_help"))
-
-if st.button(t(lang, "prepare"), type="primary"):
-    try:
-        parts = loader.load_work(up.name if up else None, up.getvalue() if up else None, pasted)
-        clean, removed = privacy.redact_parts(parts, extra)
-        text = loader.render(clean)
-        loader.check_length(text, CONFIG["app"]["max_input_chars"])
-        # Keep only the CLEAN version; the original is not stored.
-        ss.parts, ss.removed, ss.work_text = clean, removed, text
-    except loader.LoadError as e:
-        st.error(str(e))
+if "questions" not in ss:
+    up = st.file_uploader(t(lang, "upload"), type=loader.SUPPORTED)
+    pasted = st.text_area(t(lang, "paste"), height=120)
+    extra = st.text_input(t(lang, "extra"), help=t(lang, "extra_help"))
+    if st.button(t(lang, "prepare"), type="primary"):
+        try:
+            parts = loader.load_work(up.name if up else None, up.getvalue() if up else None, pasted)
+            clean, removed = privacy.redact_parts(parts, extra)
+            text = loader.render(clean)
+            loader.check_length(text, CONFIG["app"]["max_input_chars"])
+            # Keep only the CLEAN version; the original is not stored.
+            ss.parts, ss.removed, ss.work_text = clean, removed, text
+        except loader.LoadError as e:
+            st.error(str(e))
 
 if "work_text" in ss:
     st.success(t(lang, "loaded", n=len(ss.parts), chars=len(ss.work_text)))
-    st.subheader(t(lang, "removed_title"))
-    if ss.removed:
-        st.table([{t(lang, "type"): r["type"], t(lang, "value"): r["value"], t(lang, "where"): r["where"]}
-                  for r in ss.removed])
-    else:
-        st.warning(t(lang, "removed_none"))
+    with st.expander(t(lang, "removed_title") + f" ({len(ss.removed)})", expanded="questions" not in ss):
+        if ss.removed:
+            st.table([{t(lang, "type"): r["type"], t(lang, "value"): r["value"], t(lang, "where"): r["where"]}
+                      for r in ss.removed])
+        else:
+            st.warning(t(lang, "removed_none"))
     with st.expander(t(lang, "preview")):
         st.code(ss.work_text, language=None)
+
+# ======================= Step 2: questions + dialog =======================
+if "work_text" in ss:
+    st.header(t(lang, "step2"))
+    st.caption(t(lang, "rules"))
+
+    if "questions" not in ss:
+        if st.button(t(lang, "start"), type="primary"):
+            qs = run_llm(t(lang, "making_questions"), session.generate_questions,
+                         ss.router, ss.parts, ss.work_text, lang, N_QUESTIONS)
+            if qs:
+                ss.questions, ss.qi, ss.qlang = qs, 0, lang
+                st.rerun()
+
+if "questions" in ss:
+    qs = ss.questions
+    # finished questions, collapsed
+    for q in qs[:ss.qi]:
+        final = q["eval2"]
+        with st.expander(f"{t(lang, 'done_q', i=q['id'])}: {lvl(final['level'])} · {q['focus']}"):
+            st.markdown(f"**{q['question']}**")
+            st.markdown(f"> {q['answer1']}")
+            st.markdown(f"**{t(lang, 'followup')}:** {q['eval1']['followup']}")
+            st.markdown(f"> {q['answer2']}")
+            show_eval(final, f"done{q['id']}")
+
+    if ss.qi < len(qs):
+        q = qs[ss.qi]
+        st.progress(ss.qi / len(qs), text=t(lang, "q_of", i=ss.qi + 1, n=len(qs)))
+        st.markdown(f"`{label(KINDS, lang, q['kind'])}` · `Bloom: {label(BLOOM, lang, q['bloom'])}`")
+        st.subheader(q["question"])
+        st.caption(t(lang, "based_on", refs=", ".join(q["refs"]) or "—"))
+        show_parts(q["refs"], f"q{q['id']}")
+
+        # round 1: main answer -> grade + one follow-up
+        if q["eval1"] is None:
+            with st.form(f"a1_{q['id']}"):
+                ans = st.text_area(t(lang, "your_answer"), height=150)
+                if st.form_submit_button(t(lang, "send"), type="primary"):
+                    if not ans.strip():
+                        st.warning(t(lang, "empty_answer"))
+                    else:
+                        e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans, ss.qlang, 1)
+                        if e:
+                            q["answer1"], q["eval1"] = ans, e
+                            st.rerun()
+        else:
+            st.markdown(f"> {q['answer1']}")
+            show_eval(q["eval1"], f"e1{q['id']}")
+            st.markdown(f"#### {t(lang, 'followup')}")
+            st.markdown(f"**{q['eval1']['followup']}**")
+
+            # round 2: answer to the follow-up -> final grade for this question
+            if q["eval2"] is None:
+                with st.form(f"a2_{q['id']}"):
+                    ans2 = st.text_area(t(lang, "your_followup"), height=120)
+                    if st.form_submit_button(t(lang, "send"), type="primary"):
+                        if not ans2.strip():
+                            st.warning(t(lang, "empty_answer"))
+                        else:
+                            q["answer2"] = ans2  # needed by the round-2 prompt
+                            e = run_llm(t(lang, "grading"), session.evaluate, ss.router, ss.parts, q, ans2, ss.qlang, 2)
+                            if e:
+                                q["eval2"] = e
+                                st.rerun()
+                            else:
+                                q["answer2"] = None
+            else:
+                st.markdown(f"> {q['answer2']}")
+                show_eval(q["eval2"], f"e2{q['id']}")
+                last = ss.qi == len(qs) - 1
+                if st.button(t(lang, "to_map") if last else t(lang, "next"), type="primary"):
+                    ss.qi += 1
+                    st.rerun()
+
+# ======================= Step 3: gap map =======================
+if "questions" in ss and ss.qi >= len(ss.questions):
+    st.header(t(lang, "step3"))
+    if "gap_map" not in ss:
+        m = run_llm(t(lang, "making_map"), session.gap_map, ss.router, ss.parts, ss.questions, ss.qlang)
+        if m:
+            ss.gap_map = m
+    if "gap_map" in ss:
+        m = ss.gap_map
+        st.warning(t(lang, "not_grade"), icon="ℹ️")
+        if m["summary"]:
+            st.markdown(f"**{t(lang, 'summary')}:** {m['summary']}")
+
+        # topics in three columns, one per level
+        cols = st.columns(3)
+        for col, level in zip(cols, session.LEVELS):
+            with col:
+                st.markdown(f"### {lvl(level)}")
+                items = [tp for tp in m["topics"] if tp["level"] == level]
+                if not items:
+                    st.caption(t(lang, "no_topics"))
+                for tp in items:
+                    st.markdown(f"**{tp['topic']}**  \n{', '.join(tp['refs'])}")
+                    if tp["evidence"]:
+                        st.caption(f"«{tp['evidence']}»")
+
+        st.subheader(t(lang, "reread"))
+        for r in m["reread"]:
+            st.markdown(f"- **{r['ref']}**: {r['why']}")
+        show_parts([r["ref"] for r in m["reread"]], "reread")
+
+        with st.expander(t(lang, "details")):
+            for q in ss.questions:
+                st.markdown(f"**Q{q['id']}. {q['question']}**  \n{t(lang, 'based_on', refs=', '.join(q['refs']))}")
+                st.markdown(f"> {q['answer1']}")
+                st.markdown(f"_{q['eval1']['rationale']}_")
+                st.markdown(f"**{t(lang, 'followup')}:** {q['eval1']['followup']}")
+                st.markdown(f"> {q['answer2']}")
+                st.markdown(f"{lvl(q['eval2']['level'])}: _{q['eval2']['rationale']}_")
+                st.divider()
+
+# ---------- Sidebar status, drawn last so the numbers are up to date ----------
+with st.sidebar:
+    if ss.router.last_used:
+        st.caption(t(lang, "model_line", who=ss.router.last_used))
+    st.caption(t(lang, "requests", n=ss.router.successes))

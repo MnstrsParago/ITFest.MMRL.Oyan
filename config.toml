@@ -8,6 +8,10 @@ max_input_chars = 60000
 num_questions = 5
 # After a 429 (rate limit) we skip that provider+model+key for this many seconds.
 cooldown_seconds = 60
+# After a 5xx / timeout (model overloaded) we skip that model for this long.
+overload_cooldown_seconds = 600
+# On 429, if the provider says "retry after N s" and N is at most this, wait and retry the same key.
+max_wait_on_429_seconds = 15
 # Interface languages. "kk" (Kazakh) will be added later.
 languages = ["ru", "en"]
 
