@@ -110,6 +110,18 @@ nb = {"cells": [
 parts = loader.load_work("lab.ipynb", json.dumps(nb).encode(), None)
 check("outputs dropped, raw skipped", "AAAA" not in loader.render(parts) and "raw" not in loader.render(parts))
 check("cell numbers match the notebook (empty cell keeps its number)", [p["ref"] for p in parts] == ["Cell 1", "Cell 2", "Cell 4"])
+py = ("import numpy as np\n\n\ndef f(x):\n    return np.log1p(x)\n\n\n" + "# comment line\n" * 40 + "\n\ndef g():\n    pass\n").encode()
+py_parts = loader.load_work("solution.py", py, None)
+check(".py split into Part 1..N, kind=code", py_parts[0]["ref"] == "Part 1" and all(p["kind"] == "code" for p in py_parts))
+txt = "Эссе о регрессии.\n\nВторой абзац.".encode("cp1251")
+check(".txt in old Windows encoding (cp1251) is read", "регрессии" in loader.load_work("essay.txt", txt, None)[0]["text"])
+check("pasted text works without a file", loader.load_work(None, None, "Мой текст")[0]["text"] == "Мой текст")
+for bad in [("work.pdf", b"%PDF"), (None, None)]:
+    try:
+        loader.load_work(bad[0], bad[1], "" if bad[0] is None else None)
+        check(f"clear error for {bad[0] or 'empty input'}", False)
+    except loader.LoadError:
+        check(f"clear error for {bad[0] or 'empty input'}", True)
 try:
     loader.check_length("x" * 100, 50)
     check("too long -> clear error", False)
