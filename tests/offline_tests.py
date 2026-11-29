@@ -114,6 +114,16 @@ check("decision list keeps what/where, drops why",
       session.strip_reason("log(SalePrice) из-за асимметрии — Cell 20") == "log(SalePrice) — Cell 20")
 check("mixed-script garbage detected", session.garbled("сипаттamadı") and not session.garbled("LotFrontage медианасы"))
 
+class QuestionsRouter:
+    def ask_json(self, *args, **kwargs):
+        return {"questions": [{"kind": "limitations", "question": "L?"}, {"kind": "what_if", "question": "W?"},
+                              {"kind": "core", "question": "C?"}, {"kind": "method", "question": "M?"}]}
+
+
+qs = session.generate_questions(QuestionsRouter(), [{"ref": "Cell 1", "kind": "code", "text": "x"}], "w", "ru")
+check("questions put in Bloom order, ids renumbered",
+      [q["kind"] for q in qs] == ["core", "what_if", "method", "limitations"] and [q["id"] for q in qs] == [1, 2, 3, 4])
+
 # ---------- hint guard ----------
 q = {"question": "Ваш конвейер обучен только на обучающих данных. Какую проблему предотвращает такой подход?",
      "look_for": ["Определяет проблему утечки данных."]}

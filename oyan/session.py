@@ -124,6 +124,11 @@ def generate_questions(router, parts, work_text, lang, n=5):
         })
     if len(questions) < 3:
         raise RehearsalError("The model did not return enough questions. Please try again.")
+    # Keep Bloom order even if the model mixed it up: core -> method / what-if -> limitations.
+    order = {"core": 0, "method": 1, "what_if": 1, "limitations": 2}
+    questions = sorted(questions, key=lambda q: order[q["kind"]])[:n]
+    for i, q in enumerate(questions, 1):
+        q["id"] = i
     # The decisions the model found in the work (what was done + where). Shown to the student
     # for transparency: what the questions are built from. Same list is kept in every question.
     decisions = [strip_reason(strip_examples(d)) for d in _strings(data.get("decisions"), limit=10)]
