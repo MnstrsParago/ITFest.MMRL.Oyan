@@ -47,7 +47,20 @@ def ok(who):
     return json.dumps({"who": who})
 
 
-r = llm.LLMRouter(CONFIG, {"keys": {"groq": ["g0", "g1"], "gemini": ["m0", "m1"]}})
+real_order = [(p["name"], m) for p, m, i, _ in
+              llm.LLMRouter(CONFIG, {"keys": {"groq": ["g0"], "gemini": ["m0"]}})._targets()]
+check("config: qwen comes right after gpt-oss and before Gemini",
+      real_order[:3] == [("groq", "openai/gpt-oss-120b"), ("groq", "qwen/qwen3.8-27b"), ("gemini", "gemini-3.8-flash")])
+
+# The router tests below use a fixed chain, so they don't break when config.toml changes.
+import copy  # noqa: E402
+TEST_CONFIG = copy.deepcopy(CONFIG)
+for prov in TEST_CONFIG["providers"]:
+    if prov["name"] == "groq":
+        prov["models"] = ["openai/gpt-oss-120b"]
+    if prov["name"] == "gemini":
+        prov["models"] = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash"]
+r = llm.LLMRouter(TEST_CONFIG, {"keys": {"groq": ["g0", "g1"], "gemini": ["m0", "m1"]}})
 script[:] = [fail(429), ok]
 check("429 on key0 -> key1 of the same model", r.ask_json("s", "u")["who"] == "groq/g1")
 script[:] = [fail(413), fail(503), ok]

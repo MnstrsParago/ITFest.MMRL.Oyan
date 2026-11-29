@@ -30,7 +30,7 @@ name = "groq"
 enabled = true
 kind = "openai"            # OpenAI-compatible API
 base_url = "https://api.groq.com/openai/v1"
-models = ["openai/gpt-oss-120b"]
+models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]  # each model has its own per-day limit
 
 [[providers]]
 name = "gemini"
