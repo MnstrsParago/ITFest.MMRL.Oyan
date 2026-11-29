@@ -1,0 +1,9 @@
+# Streamlit settings (safe to commit; the API keys are in secrets.toml, which is git-ignored).
+
+[browser]
+# Do not send anonymous usage statistics to Streamlit: part of "the work is not shared anywhere".
+gatherUsageStats = false
+
+[server]
+# Student works are small; notebooks with images are ~1-5 MB. Limit in MB.
+maxUploadSize = 20
