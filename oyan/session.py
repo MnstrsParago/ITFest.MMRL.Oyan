@@ -38,6 +38,14 @@ def _strings(value, limit=3):
     return [str(x) for x in value][:limit] if isinstance(value, list) else []
 
 
+# "(e.g. R², RMSE)" inside a question tells the student what to say, so such brackets are removed.
+EXAMPLES_RE = re.compile(r"\s*\((?:например|напр\.|e\.g\.|for example|for instance|мысалы)[^)]*\)", re.I)
+
+
+def strip_examples(text):
+    return EXAMPLES_RE.sub("", text).strip()
+
+
 def _system(lang):
     return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
 
@@ -89,7 +97,7 @@ def generate_questions(router, parts, work_text, lang, n=5):
     data = router.ask_json(_system(lang), user, purpose="questions")
     questions = []
     for q in _dicts(data, "questions"):
-        text = str(q.get("question", "")).strip()
+        text = strip_examples(str(q.get("question", "")))
         if not text:
             continue
         questions.append({
@@ -372,7 +380,7 @@ def generate_retry(router, parts, questions, lang):
         out.append({
             "id": len(out) + 1,
             "kind": old["kind"], "bloom": old["bloom"],
-            "question": str(nq["question"]).strip(),
+            "question": strip_examples(str(nq["question"])),
             "refs": _clean_refs(nq.get("refs"), known) or old["refs"],
             "focus": old["focus"],  # keep the same topic name so progress is easy to see
             "look_for": _strings(nq.get("look_for")) or old["look_for"],
