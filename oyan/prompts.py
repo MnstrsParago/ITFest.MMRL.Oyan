@@ -160,7 +160,10 @@ Weak topics (what was asked before and how it went):
 {weak}
 
 Rules for each new question:
-- Same decision / topic as before, but a DIFFERENT angle or wording (do not repeat the old question).
+- Same decision / topic as before, but NOT a rephrasing of the old question:
+  * old level "not_explained": a SIMPLER, narrower question, one concrete step of the reasoning, anchored on
+    something specific in the work (a number, a plot, a line of output, a table row), so the student can start from it;
+  * old level "unsure": a new angle on the vague part (compare with an alternative, or a concrete "what if").
 - About the meaning of the decision, never about syntax. No answer and no hint of the answer (rule 7).
 - Answerable in 3-5 sentences by the author. Keep the same "kind" as the old question.
 - "topic_id": the number of the weak topic it replaces. "refs", "focus" (in {lang_name}) and hidden "look_for" as before.
