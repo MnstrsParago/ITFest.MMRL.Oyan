@@ -25,14 +25,29 @@ class RehearsalError(Exception):
     """The model's answer could not be used (e.g. no valid questions)."""
 
 
+def _dicts(data, key):
+    """data[key] as a list of dicts; anything else from the model is ignored instead of crashing."""
+    value = data.get(key) if isinstance(data, dict) else None
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def _strings(value, limit=3):
+    """A list of short strings (a single string becomes a one-item list, not a list of letters)."""
+    if isinstance(value, str):
+        value = [value]
+    return [str(x) for x in value][:limit] if isinstance(value, list) else []
+
+
 def _system(lang):
     return prompts.SYSTEM.format(lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
 
 
 def _clean_refs(refs, known):
     """Keep only refs that exist in the work ("Cell 12"), in order, no duplicates."""
+    if isinstance(refs, str):
+        refs = [refs]  # a single "Cell 12" string, not a list
     out = []
-    for r in refs or []:
+    for r in refs if isinstance(refs, list) else []:
         r = str(r).strip().strip("[]")
         r = r.split("|")[0].strip()  # "Cell 12 | code" -> "Cell 12"
         m = re.match(r"(?i)(cell|part)\s*(\d+)", r)
@@ -73,7 +88,7 @@ def generate_questions(router, parts, work_text, lang, n=5):
                                     lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
     data = router.ask_json(_system(lang), user, purpose="questions")
     questions = []
-    for q in data.get("questions", []):
+    for q in _dicts(data, "questions"):
         text = str(q.get("question", "")).strip()
         if not text:
             continue
@@ -84,7 +99,7 @@ def generate_questions(router, parts, work_text, lang, n=5):
             "question": text,
             "refs": _clean_refs(q.get("refs"), known),
             "focus": str(q.get("focus", "")).strip() or text[:40],
-            "look_for": [str(x) for x in q.get("look_for", [])][:3],
+            "look_for": _strings(q.get("look_for")),
             # filled during the dialog:
             "answer1": None, "eval1": None, "answer2": None, "eval2": None,
         })
@@ -119,7 +134,7 @@ NOT_HINTS = {
 
 
 def _stems(text):
-    return {w.lower()[:STEM] for w in WORD_RE.findall(text or "")}
+    return {w.lower()[:STEM] for w in WORD_RE.findall(str(text or ""))}
 
 
 def hint_stems(q, answers):
@@ -228,7 +243,7 @@ def gap_map(router, parts, questions, lang):
     # Topic levels come from the graded answers (deterministic), the model only names
     # the topic and picks the evidence quote. So the map can't contradict the grading.
     names = {}
-    for tp in data.get("topics", []):
+    for tp in _dicts(data, "topics"):
         try:
             names[int(tp.get("q"))] = tp
         except (TypeError, ValueError):
@@ -251,7 +266,7 @@ def gap_map(router, parts, questions, lang):
     weak = [q for q in questions if (q["eval2"] or q["eval1"])["level"] != "understands"]
     weak_refs = {r for q in weak for r in q["refs"] + (q["eval2"] or q["eval1"])["refs"]}
     reread = []
-    for r in data.get("reread", []):
+    for r in _dicts(data, "reread"):
         ref = _clean_refs([r.get("ref")], known)
         if ref and ref[0] in weak_refs and ref[0] not in [x["ref"] for x in reread]:
             reread.append({"ref": ref[0], "why": str(r.get("why", "")).strip()})
@@ -316,7 +331,7 @@ def generate_retry(router, parts, questions, lang):
                                 lang_name=prompts.LANG_NAMES_FOR_MODEL[lang])
     data = router.ask_json(_system(lang), user, purpose="retry questions")
     by_topic = {}
-    for nq in data.get("questions", []):
+    for nq in _dicts(data, "questions"):
         try:
             tid = int(nq.get("topic_id"))
         except (TypeError, ValueError):
@@ -334,7 +349,7 @@ def generate_retry(router, parts, questions, lang):
             "question": str(nq["question"]).strip(),
             "refs": _clean_refs(nq.get("refs"), known) or old["refs"],
             "focus": old["focus"],  # keep the same topic name so progress is easy to see
-            "look_for": [str(x) for x in nq.get("look_for", [])][:3] or old["look_for"],
+            "look_for": _strings(nq.get("look_for")) or old["look_for"],
             "prev_level": (old["eval2"] or old["eval1"])["level"],
             "answer1": None, "eval1": None, "answer2": None, "eval2": None,
         })
