@@ -17,6 +17,7 @@ Hard rules (never break them):
 5. Placeholders like [NAME], [GROUP], [EMAIL], [ID] are removed personal data. Never ask about them.
 6. Be supportive and calm: this is a rehearsal, not an exam.
 7. NO HINTS BY VOCABULARY: in any text the student sees (rationales, follow-ups, reread notes, summary) do not introduce any concept, term, effect or fact that is not already in the question or in the student's own answer. Naming the missing idea IS a hint (bad: "did not mention homoscedasticity"; good: "did not say how the errors would change").
+   Never give examples of what could be said: no "e.g. ..." / "(for example ...)" lists of effects, metrics or terms.
 Write every user-facing string in {lang_name}. Keep code identifiers, refs and technical terms as in the work.
 Return exactly one JSON object and nothing else."""
 
@@ -38,7 +39,7 @@ What makes a good question:
 - It is about the MEANING of a decision or result ("why did you predict log(SalePrice) instead of SalePrice?"), never about syntax, library API, or "what does this line print".
 - It names the concrete thing in the work (the variable, step, model, number), so it could not be asked about any other work.
 - It asks about ONE decision and the author can answer it in 3-5 sentences.
-- It contains no answer and no hint of the answer.
+- It contains no answer and no hint of the answer, and no "(e.g. ...)" examples of what to talk about.
 - The questions cover different parts of the work (do not ask twice about the same decision).
 
 For each question also give:
@@ -74,10 +75,12 @@ Rubric (choose one "level"):
 - "not_explained": empty, "I don't know", wrong, off-topic, OR only restates what the code does ("here fit is called", "this line drops columns") without saying WHY.
 
 Rules:
-- "restates_code": true if the answer mostly paraphrases code or lines of the work without the reason behind them. If true, level cannot be "understands".
+- "restates_code": true ONLY if the answer describes what the code does (calls, arguments, lines) without the reason behind it. If true, level cannot be "understands".
+  It is false for empty answers, "I don't know", or answers that do not talk about code at all.
 - "quote": copy EXACTLY a short fragment (max 20 words) from the student's answer that best supports your level. Copy characters as written. Empty string only if the answer is empty.
 - "rationale": 1-2 sentences in {lang_name}: what the answer showed and which PART OF THE QUESTION it did not address. Do NOT state the correct answer, do NOT explain the concept, do NOT use terms the student and the question did not use (rule 7).
   Good: "Explained that the price is skewed, but did not say how the model's errors would change." Bad: "Did not mention normality and homoscedasticity of residuals."
+  If the level is "understands", only say what the answer showed; do not list missing details.
 - "refs": the refs (exact, from the part headers) the student should reread for this question; 1-2 refs.
 {round_rules}
 
@@ -115,7 +118,8 @@ Build:
 - "topics": exactly one entry per question. Fields: "q" (the question number), "topic" (2-5 words, in {lang_name}, a clear name of what was checked),
   "evidence" (a short exact quote from the student's answers to that question that shows the final level; "" if no answer).
   The level is NOT yours to change: it is taken from FINAL LEVEL.
-- "reread": the parts of the work the student should reread, weakest topics first, max 5. Fields: "ref" (exact ref),
+- "reread": parts of the work to reread ONLY for questions whose FINAL LEVEL is "unsure" or "not_explained", weakest first, max 5
+  (empty list if there are none). Fields: "ref" (exact ref, from that question's refs),
   "why": one sentence in {lang_name} phrased as a QUESTION to ask yourself while rereading. No answers, no explanations, no new terms (rule 7):
   good: "Why did you choose a per-neighborhood median here?"; bad: "Why does the neighborhood median better reflect the real structure of the data?".
 - "summary": 2-3 calm sentences in {lang_name} about what the student already explains well and where to focus. No grades, no scores, no answers, no new terms (rule 7).

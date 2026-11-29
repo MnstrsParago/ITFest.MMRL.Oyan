@@ -181,11 +181,19 @@ def gap_map(router, parts, questions, lang):
             "evidence": final["quote"] or (ev if quote_in_answer(ev, answers) else ""),
             "refs": sorted(set(q["refs"]) | set(final["refs"]), key=_ref_key),
         })
+    # "Reread" only for weak topics: refs must belong to a question that was not "understands".
+    weak = [q for q in questions if (q["eval2"] or q["eval1"])["level"] != "understands"]
+    weak_refs = {r for q in weak for r in q["refs"] + (q["eval2"] or q["eval1"])["refs"]}
     reread = []
-    for r in data.get("reread", [])[:5]:
+    for r in data.get("reread", []):
         ref = _clean_refs([r.get("ref")], known)
-        if ref:
+        if ref and ref[0] in weak_refs and ref[0] not in [x["ref"] for x in reread]:
             reread.append({"ref": ref[0], "why": str(r.get("why", "")).strip()})
+    # every weak question gets at least one ref to reread, even if the model skipped it
+    for q in sorted(weak, key=lambda q: (q["eval2"] or q["eval1"])["level"] != "not_explained"):
+        if q["refs"] and not set(q["refs"]) & {x["ref"] for x in reread}:
+            reread.append({"ref": q["refs"][-1], "why": q["question"]})
+    reread = reread[:5]
     return {"topics": topics, "reread": reread, "summary": str(data.get("summary", "")).strip()}
 
 
