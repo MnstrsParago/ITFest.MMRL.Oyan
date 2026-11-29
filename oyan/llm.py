@@ -38,6 +38,17 @@ class LLMRouter:
                 for i, key in enumerate(self.keys.get(p["name"], [])):
                     yield p, model, i, key
 
+    def status(self):
+        """[(name, is_paused)] for the sidebar. No API calls: only our own cooldown table."""
+        now = time.time()
+        out = []
+        for p in self.providers:
+            for model in p["models"]:
+                n_keys = len(self.keys.get(p["name"], []))
+                paused = n_keys > 0 and all(self.blocked_until.get((p["name"], model, j), 0) > now for j in range(n_keys))
+                out.append((f"{p['name']} / {model}", paused))
+        return out
+
     def _timeout(self, system, user):
         """Small prompts (grading) must be fast; only the full-work prompt may take long.
         A short timeout lets us leave an overloaded model quickly."""

@@ -23,6 +23,15 @@ T = {
         "reset": "Start over",
         "not_grade": "This is a rehearsal, not a grade.",
         "kk_note": "",
+        "rubric_title": "How answers are assessed",
+        "rubric": "- 🟢 **I understand**: you explain the reason or meaning in your own words, consistent with your work.\n"
+                  "- 🟡 **Unsure**: partly right, vague, or could be said about any work.\n"
+                  "- 🔴 **Not explained**: no answer, wrong, or you only retell what the code does without saying why.\n\n"
+                  "Each level comes with a reason, an exact quote from your answer and the parts of your work it is based on. "
+                  "No scores: the AI can be wrong, so read the reason.",
+        "status_title": "AI providers",
+        "status_blocked": "paused (limit/overload)",
+        "status_ready": "ready",
         # step 2-3: questions and dialog
         "step2": "2. Defense rehearsal",
         "start": "Start the rehearsal",
@@ -81,6 +90,15 @@ T = {
         "requests": "Запросов к ИИ за сессию: {n}",
         "reset": "Начать заново",
         "not_grade": "Это репетиция, а не оценка.",
+        "rubric_title": "Как оценивается ответ",
+        "rubric": "- 🟢 **Понимаю**: объясняешь причину или смысл своими словами, и это согласуется с твоей работой.\n"
+                  "- 🟡 **Неуверенно**: частично верно, расплывчато или подходит к любой работе.\n"
+                  "- 🔴 **Не объяснил(а)**: нет ответа, ошибка или только пересказ того, что делает код, без «зачем».\n\n"
+                  "У каждого уровня есть обоснование, дословная цитата из твоего ответа и части работы, на которые он опирается. "
+                  "Баллов нет: ИИ может ошибаться, поэтому читай обоснование.",
+        "status_title": "Провайдеры ИИ",
+        "status_blocked": "на паузе (лимит/перегрузка)",
+        "status_ready": "готов",
         "step2": "2. Репетиция защиты",
         "start": "Начать репетицию",
         "rules": "ИИ задаёт вопросы по ТВОЕЙ работе и не даёт готовых ответов. "
@@ -136,6 +154,15 @@ T = {
         "requests": "Осы сессиядағы ЖИ сұраулары: {n}",
         "reset": "Қайта бастау",
         "not_grade": "Бұл баға емес, жаттығу.",
+        "rubric_title": "Жауап қалай бағаланады",
+        "rubric": "- 🟢 **Түсінемін**: себебін не мағынасын өз сөзіңмен түсіндіресің, бұл жұмысыңа сәйкес келеді.\n"
+                  "- 🟡 **Сенімсіз**: ішінара дұрыс, бұлыңғыр немесе кез келген жұмысқа айтуға болады.\n"
+                  "- 🔴 **Түсіндірмедім**: жауап жоқ, қате немесе код не істейтінін «не үшін» екенін айтпай қайталау ғана.\n\n"
+                  "Әр деңгейдің негіздемесі, жауабыңнан дәл дәйексөз және жұмысыңның тиісті бөліктері бар. "
+                  "Балл жоқ: ЖИ қателесуі мүмкін, сондықтан негіздемені оқы.",
+        "status_title": "ЖИ провайдерлері",
+        "status_blocked": "үзілісте (лимит/жүктеме)",
+        "status_ready": "дайын",
         "kk_note": "Қазақ тіліндегі сұрақтардың сапасы модельге байланысты. Түсініксіз болса, орыс не ағылшын тіліне ауыс.",
         "step2": "2. Қорғауды жаттықтыру",
         "start": "Жаттығуды бастау",

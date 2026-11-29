@@ -108,6 +108,8 @@ if "work_text" in ss:
 if "work_text" in ss:
     st.header(t(lang, "step2"))
     st.caption(t(lang, "rules"))
+    with st.expander(t(lang, "rubric_title")):
+        st.markdown(t(lang, "rubric"))
 
     if "questions" not in ss:
         if st.button(t(lang, "start"), type="primary"):
@@ -249,3 +251,6 @@ with st.sidebar:
     if ss.router.last_used:
         st.caption(t(lang, "model_line", who=ss.router.last_used))
     st.caption(t(lang, "requests", n=ss.router.successes))
+    with st.expander(t(lang, "status_title")):
+        for name, paused in ss.router.status():
+            st.caption(f"{'⏸' if paused else '✅'} {name}: {t(lang, 'status_blocked' if paused else 'status_ready')}")
