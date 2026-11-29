@@ -150,6 +150,7 @@ Build:
   "why": one sentence in {lang_name} phrased as a QUESTION to ask yourself while rereading. No answers, no explanations, no new terms (rule 7):
   good: "Why did you choose a per-neighborhood median here?"; bad: "Why does the neighborhood median better reflect the real structure of the data?".
 - "summary": 2-3 calm sentences in {lang_name} about what the student already explains well and where to focus. No grades, no scores, no answers, no new terms (rule 7).
+  It must agree with the FINAL LEVELS: topics with "understands" are strengths, only the other topics are "where to focus".
 
 JSON shape:
 {{"topics": [{{"q": 1, "topic": "...", "evidence": "..."}}], "reread": [{{"ref": "Cell 12", "why": "..."}}], "summary": "..."}}"""
